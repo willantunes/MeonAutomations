@@ -781,6 +781,92 @@ def _apify_instagram_profile_images(handle, max_results=6):
     except Exception:
         return []
 
+def _apify_instagram_batch_posts(handles, max_posts_per_profile=6):
+    """
+    Busca posts de múltiplos perfis do Instagram em UM ÚNICO run do Apify.
+    Muito mais eficiente que chamadas individuais — reduz de N runs para 1.
+    Retorna lista de candidatos de imagem no mesmo formato de _apify_instagram_profile_images.
+    """
+    if not APIFY_TOKEN or not handles:
+        return []
+    import time
+    cleaned = list(dict.fromkeys(
+        h.strip().lower().lstrip("@") for h in handles if h and 2 <= len(str(h).strip().lstrip("@")) <= 35
+    ))
+    if not cleaned:
+        return []
+    api_headers = {
+        "Authorization": f"Bearer {APIFY_TOKEN}",
+        "Content-Type": "application/json",
+        "User-Agent": "curl/8.7.1",
+    }
+    try:
+        payload = json.dumps({"usernames": cleaned, "maxPosts": max_posts_per_profile}).encode("utf-8")
+        run_req = urllib.request.Request(
+            "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/runs",
+            data=payload, method="POST", headers=api_headers,
+        )
+        try:
+            with urllib.request.urlopen(run_req, timeout=30) as resp:
+                run = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                print("     ⚠️  Apify 401: token inválido.")
+            return []
+        run_id = run.get("data", {}).get("id")
+        if not run_id:
+            return []
+        status = {}
+        for _ in range(60):
+            time.sleep(3)
+            sr = urllib.request.Request(
+                f"https://api.apify.com/v2/actor-runs/{run_id}",
+                headers={"Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"},
+            )
+            with urllib.request.urlopen(sr, timeout=15) as resp:
+                status = json.loads(resp.read().decode("utf-8"))
+            s = status.get("data", {}).get("status")
+            if s == "SUCCEEDED":
+                break
+            if s in ("FAILED", "ABORTED"):
+                return []
+        dataset_id = (status.get("data") or {}).get("defaultDatasetId")
+        if not dataset_id:
+            return []
+        items_req = urllib.request.Request(
+            f"https://api.apify.com/v2/datasets/{dataset_id}/items",
+            headers={"Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"},
+        )
+        with urllib.request.urlopen(items_req, timeout=30) as resp:
+            items = json.loads(resp.read().decode("utf-8"))
+        out = []
+        seen_urls: set = set()
+        for profile in (items if isinstance(items, list) else [items]):
+            h = (profile.get("username") or "").lower()
+            for post in profile.get("latestPosts", [])[:max_posts_per_profile * 3]:
+                caption = (post.get("caption") or "").strip()
+                if not caption or len(caption) < 20:
+                    continue
+                post_url = post.get("url", f"https://www.instagram.com/{h}/")
+                url = post.get("displayUrl") or ""
+                if not url:
+                    imgs = post.get("images") or []
+                    url = imgs[0] if imgs else ""
+                if url and url not in seen_urls and _image_url_is_usable(url):
+                    seen_urls.add(url)
+                    out.append({
+                        "url": url,
+                        "title": caption[:80],
+                        "article_url": post_url,
+                        "source": f"Instagram @{h} (batch)",
+                        "context": caption[:200],
+                        "is_full_post": True,
+                    })
+        return out
+    except Exception:
+        return []
+
+
 def _apify_validate_handles(handles):
     """Valida handles via Apify (um run com vários usernames). Retorna os que existem."""
     if not APIFY_TOKEN or not handles:
@@ -938,7 +1024,7 @@ def _discover_post_instagram_accounts(meta, post_social, n=14):
         "Nó" in nome or "noeno" in nome.lower() or "moda" in desc.lower()
     ) else "brinquedos e jogos educativos infantis"
 
-    prompt = f"""Você é um pesquisador de referências visuais para social media materno-infantil.
+    prompt = f"""Você é um pesquisador de referências para social media materno-infantil.
 
 POST: "{titulo}"
 Ângulo: {angulo}
@@ -946,13 +1032,18 @@ Pilar: {pilar}
 Segmento da marca: {segment}
 Brief visual: {brief[:150]}
 
-Sugira {n} perfis do Instagram que seriam excelentes referências visuais para este post específico.
-Inclua tipos variados: marcas do mesmo segmento (Brasil e internacional), fotógrafos de produto infantil, contas de moodboard/estética, influencers do nicho materno-infantil, contas de flat lay / direção de arte, lojinhas pequenas com feed bonito.
-Priorize contas com conteúdo visual relevante ao TEMA do post — não apenas as mais famosas.
+Sugira {n} perfis do Instagram que sejam excelentes referências para este post específico.
+DISTRIBUIÇÃO OBRIGATÓRIA:
+- 6–8 contas BRASILEIRAS do segmento (marcas, lojinhas, criadores de conteúdo, influencers materno-infantil no Brasil)
+- 6–8 contas INTERNACIONAIS do segmento (marcas e criadores fora do Brasil — EUA, Europa, Austrália)
+- 4–5 contas com CARROSSÉIS / POSTS EDUCATIVOS / TEXTO NA IMAGEM (qualquer nicho, o que importa é o formato editorial com escrita)
+- 4–5 contas de MOODBOARD / ESTÉTICA / DIREÇÃO DE ARTE (flat lay, composição, paleta — qualquer categoria)
+
+Para o post "{titulo}" (ângulo: {angulo}), priorize contas cujo conteúdo se conecta ao tema — posts com copy emocional, carrosséis de storytelling, ou estética que dialogue com o brief.
 
 Responda APENAS JSON (sem texto fora):
 {{"handles": ["handle1", "handle2", "handle3", ...]}}
-Sem @ nos handles. Exatamente {n} handles."""
+Sem @ nos handles. Exatamente {n} handles. Handles reais, que existam no Instagram."""
     try:
         resp = call_claude(prompt, max_tokens=400)
         data = _parse_json_response(resp)
@@ -965,11 +1056,14 @@ Sem @ nos handles. Exatamente {n} handles."""
         return []
 
 
-def _generate_visual_search_queries(meta, post_social, n=12):
+def _generate_visual_search_queries(meta, post_social, n=20):
     """
     LLM: gera queries de busca visual otimizadas para Pinterest/imagem a partir do brief.
-    As queries são em inglês, orientadas a vocabulário estético/visual (não título do post).
-    Retorna lista de strings prontas para usar em Pinterest, Pexels, Unsplash, DDG, Bing, Google.
+    As queries são em inglês, cobrindo 3 categorias:
+      A) Posts com conteúdo escrito (carrosséis, quote posts, educacionais com texto)
+      B) Posts com execução visual completa (feed, lifestyle, flat lay editorial)
+      C) Estética/moodboard (paleta, composição, referência visual pura)
+    Retorna lista de strings prontas para usar em Pinterest, Pexels, DDG, Bing, Google.
     """
     nome   = meta.get("nome", "")
     desc   = (meta.get("descricao") or "")[:80]
@@ -978,7 +1072,7 @@ def _generate_visual_search_queries(meta, post_social, n=12):
     brief  = (post_social.get("brief_visual") or "")[:500]
     pilar  = post_social.get("pilar_editorial", "")
 
-    prompt = f"""You are a creative art director generating visual search queries to find FULL INSPIRATIONAL POSTS for a designer moodboard on Pinterest and Instagram.
+    prompt = f"""You are a creative art director generating visual search queries to find FULL INSPIRATIONAL POSTS for a designer moodboard.
 
 POST CONTEXT:
 Brand: {nome} — {desc}
@@ -987,21 +1081,28 @@ Angle/concept: {angulo}
 Editorial pillar: {pilar}
 Visual brief: {brief}
 
-Generate {n} search queries optimized to find COMPLETE, CURATED POSTS — not loose product photos or stock images. Rules:
-- Write ALL queries in English (they work better for visual search)
-- Target FULL POSTS with creative execution: feed posts, carousels, editorial layouts, styled flat lays, lifestyle scenes — NOT isolated product shots on white backgrounds
-- Focus on VISUAL STYLE, AESTHETIC, COMPOSITION, PALETTE — not the post narrative
-- Each query should target a different dimension: palette, composition style, post format, photography style, editorial reference, mood
-- Be specific: include adjectives for light, color, mood, and format (e.g. "flat lay styled", "instagram feed editorial", "carousel design", "lifestyle scene", "moodboard post")
-- Think about what a designer would search on Pinterest to find full post inspiration for this art direction
-- Include 2-3 queries combining the product/niche type WITH a post format (e.g. "baby clothing instagram feed", "kids toys flat lay post")
-- Include 2-3 queries for the visual style/aesthetic of a full post (e.g. "minimal editorial feed pastel palette", "warm lifestyle instagram post layout")
-- Include 1-2 queries targeting Pinterest boards/feed inspiration
-- AVOID queries that would return only bare product images without creative context
+Generate exactly {n} search queries spread across THREE categories:
 
-Respond ONLY with a JSON array of strings (no other text):
-["query 1", "query 2", ...]
-Exactly {n} queries."""
+CATEGORY A — Posts with written content (6-7 queries):
+Find posts that have TEXT on the image — carousels with copy, quote posts, educational posts with text overlays, storytelling slides, posts with headlines and subheadlines, opinion posts.
+Examples: "instagram carousel with text baby clothing", "motherhood quote post design minimal", "parenting educational post layout with typography", "kids brand story carousel slide design"
+
+CATEGORY B — Posts with full visual execution (7-8 queries):
+Find complete, curated posts with creative direction — feed posts, editorial flat lays, styled lifestyle scenes, post compositions with product + context.
+Examples: "baby clothing instagram feed post editorial", "kids toys lifestyle scene post", "motherhood brand post warm light composition"
+
+CATEGORY C — Aesthetic/moodboard references (5-6 queries):
+Pure visual inspiration for palette, light, texture, mood.
+Examples: "neutral tones baby nursery mood board", "soft light pastel minimal editorial photography"
+
+Rules for ALL queries:
+- Write ALL queries in English
+- Be specific with adjectives: light quality, color palette, mood, format type
+- Avoid queries returning only isolated product shots on white backgrounds
+- Each query should be different from the others
+
+Respond ONLY with a JSON array of {n} strings (no other text):
+["query 1", "query 2", ...]"""
     try:
         resp = call_claude(prompt, max_tokens=500)
         data = _parse_json_response(resp)
@@ -1012,11 +1113,15 @@ Exactly {n} queries."""
         return []
 
 
-def _gather_social_images(meta, post_social, max_total=50):
+def _gather_social_images(meta, post_social, max_total=120):
     """
     Coletor de referências visuais de alta diversidade.
-    Estratégia: Pinterest, Pexels, Unsplash e buscas web PRIMEIRO (fontes curadas/estéticas),
-    Instagram por último (suplementar — seu conteúdo é ruidoso para moodboard).
+    Estratégia:
+      1. Instagram PRIMEIRO (posts reais com conteúdo escrito, carrosséis, legendas) —
+         cliente, competidores, referências internacionais e contas de nicho descobertas por LLM.
+      2. Pinterest + buscas web (estética, composição, moodboard) — complementam Instagram.
+    O Instagram é SEMPRE executado — não é suplementar. É a fonte primária de posts
+    completos com copy/texto/conteúdo, que é o que o designer precisa ver.
     Queries geradas por LLM a partir do brief (em inglês, vocabulário visual/estético).
     """
     nome   = meta.get("nome", "")
@@ -1046,8 +1151,8 @@ def _gather_social_images(meta, post_social, max_total=50):
 
     # ── Step 1: LLM generates brief-specific visual queries ──────────────────
     print(f"      🔍 Gerando queries visuais via LLM...")
-    llm_queries = _generate_visual_search_queries(meta, post_social, n=12)
-    print(f"         {len(llm_queries)} queries geradas: {llm_queries[:3]}...")
+    llm_queries = _generate_visual_search_queries(meta, post_social, n=20)
+    print(f"         {len(llm_queries)} queries geradas (A:escrito + B:visual + C:moodboard): {llm_queries[:3]}...")
 
     # ── Step 2: Writer-provided queries (from post planning) ─────────────────
     writer_queries = [str(q).strip() for q in (post_social.get("queries_imagens") or []) if str(q).strip()]
@@ -1086,16 +1191,53 @@ def _gather_social_images(meta, post_social, max_total=50):
     def _ig(h, limit=5):
         return _apify_instagram_profile_images(h, max_results=limit)
 
-    # ── SOURCE 1: Pinterest via Playwright (primary — curated moodboard source)
-    # Note: pinterest_downloader library is unreliable; Playwright scraping is the
-    # authoritative source for Pinterest images.
+    # ── SOURCE 1: Instagram (PRIMARY — posts reais com conteúdo, copy, texto) ─
+    # Usa UM ÚNICO run em batch do Apify para buscar múltiplas contas de uma só vez.
+    # Instagram é a única fonte com posts completos (texto + visual + caption).
+    ig_count_before = len(candidates)
+    if APIFY_TOKEN:
+        print(f"      📸 Instagram (primário — batch de contas nacionais + internacionais)...")
+        competitors = meta.get("instagram_competitors") or []
+        references  = meta.get("instagram_references") or []
+
+        # Contas de nicho descobertas por LLM (sempre roda — BR + intl + carrosseis/texto)
+        niche_accounts = _discover_post_instagram_accounts(meta, post_social, n=20)
+        print(f"         {len(niche_accounts)} contas de nicho LLM descobertas")
+
+        # Batch 1: cliente + competidores + referências (contas conhecidas)
+        known_accounts = list(dict.fromkeys(
+            ([handle] if handle else []) + competitors + references
+        ))
+        if known_accounts:
+            known_posts = _apify_instagram_batch_posts(known_accounts, max_posts_per_profile=8)
+            for img in known_posts:
+                h_src = (img.get("source") or "").replace("Instagram @", "").replace(" (batch)", "")
+                tag = "cliente" if h_src == handle else ("competidor BR" if h_src in competitors else "referência intl")
+                img_copy = dict(img)
+                img_copy["source"] = f"Instagram @{h_src} ({tag})"
+                add([img_copy])
+
+        # Batch 2: contas de nicho LLM (nacionais + internacionais + carrosséis)
+        already_fetched = set([handle] + competitors + references)
+        niche_new = [a for a in niche_accounts if a not in already_fetched]
+        if niche_new:
+            niche_posts = _apify_instagram_batch_posts(niche_new, max_posts_per_profile=6)
+            for img in niche_posts:
+                img_copy = dict(img)
+                img_copy["source"] = img_copy.get("source", "Instagram (nicho LLM)")
+                add([img_copy])
+
+    ig_count_after = len(candidates)
+    print(f"         {ig_count_after - ig_count_before} posts do Instagram adicionados")
+
+    # ── SOURCE 2: Pinterest via Playwright (complementar — moodboard/estética) ─
     print(f"      📌 Pinterest (Playwright)...")
-    for q in llm_queries[:8]:
+    for q in llm_queries[:10]:
         if len(candidates) >= max_total:
             break
         add(_pinterest_images_playwright(q, max_results=8), f"Pinterest: {q}")
 
-    # ── SOURCE 2: Pexels (professional, curated, high-quality) ───────────────
+    # ── SOURCE 3: Pexels (professional, curated, high-quality) ───────────────
     if PEXELS_API_KEY:
         print(f"      📷 Pexels...")
         for q in (llm_queries + writer_queries + fallback_style_kw)[:12]:
@@ -1103,58 +1245,28 @@ def _gather_social_images(meta, post_social, max_total=50):
                 break
             add(_pexels_images(q, max_results=6), f"Pexels: {q}")
 
-    # ── SOURCE 4: DuckDuckGo (broad web, catches Behance/Dribbble/blogs) ─────
+    # ── SOURCE 4: DuckDuckGo (broad web — Behance/Dribbble/blogs/Instagram posts)
     print(f"      🦆 DuckDuckGo...")
-    ddg_queries = llm_queries + [f"{q} site:pinterest.com" for q in llm_queries[:4]] + \
-                  [f"{q} site:behance.net" for q in llm_queries[:3]]
-    for q in ddg_queries[:16]:
+    ddg_queries = (
+        llm_queries
+        + [f"{q} instagram post" for q in llm_queries[:5]]
+        + [f"{q} site:pinterest.com" for q in llm_queries[:4]]
+        + [f"{q} site:behance.net" for q in llm_queries[:3]]
+    )
+    for q in ddg_queries[:20]:
         if len(candidates) >= max_total:
             break
         add(_duckduckgo_images(q, max_results=8), f"DDG: {q}")
 
     # ── SOURCE 5: Bing + Google (broad visual search) ────────────────────────
     print(f"      🔎 Bing/Google...")
-    for q in all_queries[:12]:
+    for q in all_queries[:14]:
         if len(candidates) >= max_total:
             break
         add(_search_images_bing(q, max_results=5), f"Bing: {q}")
         add(_search_images_google(q, max_results=5), f"Google: {q}")
 
-    # ── SOURCE 6: Instagram (supplementary — noisy but captures brand aesthetic)
-    # Only run if we still need more candidates or always for brand context
-    ig_count_before = len(candidates)
-    if APIFY_TOKEN and len(candidates) < max_total:
-        print(f"      📸 Instagram (suplementar)...")
-        competitors = meta.get("instagram_competitors") or []
-        references  = meta.get("instagram_references") or []
-
-        if handle:
-            add(_ig(handle, 4), f"Instagram @{handle} (cliente)")
-
-        for acc in (competitors + references)[:6]:
-            if len(candidates) >= max_total:
-                break
-            imgs = _ig(acc, 3)
-            tag = "competidor" if acc in competitors else "referência"
-            for img in imgs:
-                img_copy = dict(img)
-                img_copy["source"] = f"Instagram @{acc} ({tag})"
-                add([img_copy])
-
-        # LLM-discovered niche accounts — only if still short
-        if len(candidates) < max_total // 2:
-            niche_accounts = _discover_post_instagram_accounts(meta, post_social, n=8)
-            already_fetched = set([handle] + competitors + references)
-            for acc in [a for a in niche_accounts if a not in already_fetched]:
-                if len(candidates) >= max_total:
-                    break
-                imgs = _ig(acc, 3)
-                for img in imgs:
-                    img_copy = dict(img)
-                    img_copy["source"] = f"Instagram @{acc} (nicho LLM)"
-                    add([img_copy])
-
-    print(f"      📦 {len(candidates)} candidatos ({ig_count_before} pré-Instagram, {len(candidates)-ig_count_before} do Instagram)")
+    print(f"      📦 {len(candidates)} candidatos ({ig_count_after - ig_count_before} Instagram + {ig_count_before} outras fontes)")
     return candidates[:max_total]
 
 def _download_image_bytes(url, timeout=12):
@@ -1220,23 +1332,26 @@ COPY (tom emocional do post):
 BRIEF VISUAL (o que o designer vai criar):
 {brief}
 
-OBJETIVO: A referência deve ser um POST COMPLETO e INSPIRACIONAL — não apenas uma imagem solta. O designer precisa de referências que mostrem execução criativa real: composição intencional, paleta aplicada, texto em cena (se aplicável), identidade visual. Isso inspira decisões de layout, luz, tom emocional e estética.
+OBJETIVO: O designer precisa de referências que mostrem execução criativa real. Os melhores tipos de referência são:
+★ POSTS COM TEXTO/ESCRITA: carrosséis com copy, posts educativos com texto na imagem, quote posts, posts com tipografia, storytelling com slides — ESSES SÃO OS MAIS VALIOSOS pois mostram como combinar visual + escrita
+★ POSTS COMPLETOS com composição intencional: lifestyle editorial, flat lay curado, produto em contexto criativo, post de feed com identidade visual clara
+★ MOODBOARD ESTÉTICO: paleta, luz, composição inspiradora mesmo sem produto
 
 Avalie em TRÊS dimensões:
 
-1. POST COMPLETO: A imagem é de um post real/curado com intenção criativa?
-   ✅ APROVÁVEL: post de feed com composição deliberada, flat lay com objetos organizados, editorial com direção de arte, carrossel com layout, lifestyle com cenário construído, produto em contexto criativo
-   ❌ REPROVAR AUTOMATICAMENTE: foto de produto isolada em fundo branco sem composição, imagem de estoque genérica sem contexto, thumbnail de vídeo sem design, wireframe/mockup técnico, screenshot de app/interface
+1. POST COMPLETO COM VALOR INSPIRACIONAL:
+   ✅ APROVÁVEL: post com texto/copy na imagem (carrossel educativo, quote, slide com tipografia) — PRIORIDADE MÁXIMA; post de feed com composição deliberada, flat lay organizado, editorial com direção de arte, produto em contexto criativo
+   ❌ REPROVAR: foto de produto isolada em fundo branco sem composição, imagem de estoque genérica sem contexto, thumbnail sem design, wireframe técnico, screenshot de app
 
-2. QUALIDADE E EXECUÇÃO: Tem qualidade de produção que inspira?
-   ✅ APROVÁVEL: iluminação cuidada, enquadramento intencional, paleta consistente, tipografia integrada (se houver), nível de acabamento profissional
-   ❌ REPROVAR AUTOMATICAMENTE: screenshot de app/software, meme, diagrama, selfie casual, watermark de meme, qualidade visivelmente baixa
+2. QUALIDADE E EXECUÇÃO:
+   ✅ APROVÁVEL: iluminação cuidada, enquadramento intencional, paleta consistente, tipografia (se houver), acabamento profissional
+   ❌ REPROVAR AUTOMATICAMENTE: screenshot de software, meme com watermark, diagrama técnico, selfie casual, qualidade visivelmente baixa
 
-3. ALINHAMENTO INSPIRACIONAL: Poderia inspirar o designer para este post?
-   ✅ APROVÁVEL: paleta similar ao brief, clima/tom emocional alinhado, composição interessante, estética coerente — mesmo que o assunto seja diferente (ex: editorial de moda adulta pode referenciar moda infantil)
-   ❌ REPROVAR: paleta completamente oposta, tom contraditório (ex: imagem agitada para brief de leveza), assunto totalmente fora de contexto (ex: tecnologia para moda infantil)
+3. ALINHAMENTO INSPIRACIONAL:
+   ✅ APROVÁVEL: paleta próxima ao brief, tom emocional alinhado com o ângulo do post, composição ou tipografia que inspire — mesmo que o assunto seja diferente (post de moda adulta pode referenciar moda infantil; post de comida pode referenciar composição de brinquedos)
+   ❌ REPROVAR: paleta completamente oposta, tom contraditório, assunto sem nenhuma conexão
 
-REGRA DE DESEMPATE: Se passa em POST COMPLETO + QUALIDADE e tem ao menos ALINHAMENTO PARCIAL, APROVE. Rejeite apenas quando for claramente uma imagem solta sem valor inspiracional.
+REGRA DE DESEMPATE: Se passa em POST COMPLETO + QUALIDADE e tem ao menos ALINHAMENTO PARCIAL, APROVE. Em caso de dúvida, APROVE — uma referência a mais é melhor que uma referência a menos.
 
 Responda APENAS JSON (sem texto fora):
 {{"ok": true_ou_false, "reason": "uma frase: o que aparece e por que aprovou/reprovou", "better_query": "sugestão de busca mais específica caso reprove, ou null"}}"""
@@ -1648,8 +1763,8 @@ def _auto_image_refs_for_social(meta, post_social, max_images=4, exclude_urls=No
         if v:
             excluded_fps.add(v if (v.startswith("ig:") or v.startswith("pin:")) else _image_fingerprint(v))
 
-    # Coletor: múltiplas fontes — gather extra candidates to absorb exclusions
-    candidates = _gather_social_images(meta, post_social, max_total=max_images * 6)
+    # Coletor: múltiplas fontes — gather large pool; Instagram posts + Pinterest + web
+    candidates = _gather_social_images(meta, post_social, max_total=max(120, max_images * 15))
     urls = [
         c.get("url") for c in candidates
         if c.get("url") and _image_fingerprint(c.get("url")) not in excluded_fps
@@ -3568,6 +3683,11 @@ Responda APENAS em pt-BR e SOMENTE com um JSON. Use \\n para quebras de linha �
             try:
                 raw_post = call_claude(writer_prompt, max_tokens=4000)
                 post_json = _parse_json_response(raw_post)
+                # LLM sometimes wraps a single object in an array
+                if isinstance(post_json, list) and post_json:
+                    post_json = post_json[0]
+                if not isinstance(post_json, dict):
+                    raise ValueError(f"Writer retornou tipo inesperado: {type(post_json)}")
             except Exception as e:
                 print(f"   ❌ Falha ao escrever post {post_counter} ({cliente}): {e}")
                 continue
@@ -3637,7 +3757,7 @@ Responda APENAS em pt-BR e SOMENTE com um JSON. Use \\n para quebras de linha �
             # Agente Coletor + Validador de imagens
             print(f"   🖼️ Coletando referências visuais (Instagram, Pinterest, DDG, Google, Bing, Unsplash)...")
             post_social = _auto_image_refs_for_social(
-                meta, post_social, max_images=5,
+                meta, post_social, max_images=8,
                 exclude_urls=global_seen_fps   # fingerprint-based dedup
             )
             print(f"   ✓ Validador de Imagens: revisando alinhamento brief ↔ imagens...")
