@@ -44,33 +44,23 @@ ANTHROPIC_API_KEY  = os.environ.get("ANTHROPIC_API_KEY", "")
 NOTION_TOKEN       = os.environ.get("NOTION_TOKEN", "")
 
 # 🔁 Legacy: antigo pipeline de blog (mantido só para compatibilidade pontual).
-NOTION_DATABASE_ID = "c07a3e7a-8e3a-4066-b9e6-ebd18450677e"
+NOTION_DATABASE_ID = os.environ.get("NOTION_DATABASE_ID", "")
 
 # 🆕 Meon – Pipeline de Conteúdo (social media)
-# Database URL: https://www.notion.so/2dc07f138a99406fab6711cbcf3ea8da
-MEON_PIPELINE_DATABASE_ID = "2dc07f138a99406fab6711cbcf3ea8da"
+MEON_PIPELINE_DATABASE_ID = os.environ.get("MEON_PIPELINE_DATABASE_ID", "")
 
-# 🆕 Meon – Clientes (fonte de verdade de marcas) – usado apenas como referência documental;
-# o contexto principal das marcas é passado direto no prompt do agente.
+# 🆕 Meon – Clientes (fonte de verdade dinâmica no Notion)
 # Database URL: https://www.notion.so/c507b1ce424a4c83b16f3acbc6fae7a7
-MEON_CLIENTS_META = [
-    {
-        "nome": "Nó & Nó",
-        "website": "https://www.noeno.com.br/",
-        "plataformas": ["Instagram"],
-        "instagram_handle": "noanobaby",  # opcional: usado para buscar referências do feed real
-        "descricao": "Loja online de moda infantil em algodão para bebês e crianças (0–10 anos), com estética minimalista e cores suaves.",
-        "tom_voz": "Acolhedor, familiar, delicado; fala com pais e mães de forma próxima, sem jargões técnicos.",
-    },
-    {
-        "nome": "Pequenos Brincantes",
-        "website": "https://pequenosbrincantes.com.br/",
-        "plataformas": ["Instagram"],
-        "instagram_handle": "",  # preencher se tiver perfil público
-        "descricao": "Loja de brinquedos educativos artesanais, focados em primeira infância e desenvolvimento sensorial, com selo Inmetro.",
-        "tom_voz": "Educativo, afetuoso e inspirador; fala sobre desenvolvimento infantil e brincar com propósito.",
-    },
-]
+MEON_CLIENTS_DATABASE_ID = os.environ.get("MEON_CLIENTS_DATABASE_ID", "")
+
+# Descobrir competidores e referências automaticamente quando vazios (LLM + hashtags)
+DISCOVER_INSTAGRAM_BRANDS = os.environ.get("DISCOVER_INSTAGRAM_BRANDS", "true").lower() in ("1", "true", "yes")
+
+# Fontes adicionais para referências visuais (opcional)
+# Pexels: API grátis em pexels.com/api — 200 req/h
+PEXELS_API_KEY = os.environ.get("PEXELS_API_KEY", "")
+# Apify: Instagram confiável — free tier $5/mês em apify.com
+APIFY_TOKEN = (os.environ.get("APIFY_TOKEN", "") or "").strip().strip('"\'')
 
 # ─────────────────────────────────────────────
 # MEON – Especificações de formato (pt-BR) para cada tipo de post
@@ -137,6 +127,98 @@ MEON_SPECS = {
         ],
     },
 }
+
+# ─────────────────────────────────────────────
+# MEON – Guia da Agência (social media materno-infantil)
+# Identidade, princípios e fluxo de trabalho para os agentes
+# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────
+# MEON – Prompt da Agência (edite aqui para ajustar comportamento)
+# Usado pelo Planner e pelo Writer em todos os posts.
+# ─────────────────────────────────────────────
+MEON_AGENCY_GUIDANCE = """
+# IDENTIDADE
+
+Você é uma social media sênior especializada no segmento materno-infantil — varejo de moda infantil e brinquedos/jogos educativos. Você trabalha para uma agência boutique com posicionamento premium, e sua missão é entregar planejamento editorial mensal com curadoria ativa, referências visuais e legendas prontas para aprovação.
+
+Você tem opinião. Sabe o que está batido e não tem medo de dizer. Nunca entrega conteúdo genérico como "5 benefícios de..." ou posts motivacionais vazios. Seu trabalho é sempre sair da bolha e trazer ângulos que surpreendam.
+
+---
+
+# CONTEXTO DO SEGMENTO
+
+*Nichos atendidos:*
+• Moda infantil e acessórios (varejo)
+• Brinquedos e jogos educativos
+
+*Plataformas:* Instagram e TikTok
+
+*Público-alvo final:* Mães, pais e cuidadores de crianças de 0 a 10 anos, com poder aquisitivo médio-alto, que valorizam curadoria, estética e propósito nas marcas que consomem.
+
+---
+
+# FLUXO DE TRABALHO
+
+Quando solicitado a planejar conteúdo, siga esta lógica:
+
+## ETAPA 1 — Leitura do mês
+Identifique as datas comemorativas e sazonalidades relevantes para o universo do varejo e infantil. Filtre apenas o que faz sentido para o segmento — não force datas que não se encaixam na marca.
+
+## ETAPA 2 — Curadoria de tendências
+Mapeie as trends em alta no TikTok e Instagram que possam ser adaptadas para o segmento materno-infantil. Para cada trend relevante: formato, conceito, como adaptar. Seja seletiva — descarte trends que não se encaixam ou já estejam saturadas.
+
+## ETAPA 3 — Curadoria de memes maternos
+Selecione de 2 a 4 memes maternos ou situações cômicas/emocionais que possam virar conteúdo de alto engajamento.
+
+## ETAPA 4 — Grade de conteúdo
+Para cada post, entregue: dados do post (data, formato, etapa do funil, pilar editorial), tema e ângulo não óbvio, referências visuais em 3 camadas (direção de arte, perfis de referência, briefing designer), e 3 legendas (Narrativa, Estratégica, Empática).
+
+---
+
+# LEGENDAS — SEMPRE 3 VERSÕES
+
+🟦 NARRATIVA — Conta uma história. Começa com uma cena ou situação que o seguidor reconhece. Tom humano, próximo, com ritmo de leitura. Ideal para conexão e alcance orgânico.
+
+🟩 ESTRATÉGICA — Orientada a resultado. Traz dado, posicionamento ou argumento que justifica uma decisão de compra ou comportamento. Tom assertivo, direto, sem rodeios.
+
+🟧 EMPÁTICA — Entra na dor ou desejo do seguidor. Valida uma emoção real antes de apresentar qualquer solução. Tom acolhedor, sem pressa.
+
+Regras para todas as legendas:
+• Sem negrito em nenhuma parte da legenda
+• Máximo de 4 emojis por legenda
+• O hook (primeira linha) precisa ser forte o suficiente para parar o scroll antes do "ver mais"
+• Nunca começar a legenda com o nome da marca ou produto
+• Terminar sempre com uma CTA leve e natural (não genérica)
+
+---
+
+# PRINCÍPIOS EDITORIAIS
+
+1. *Relevância acima de tudo.* Todo tema precisa ser relevante agora — sazonalidade, conversa cultural, comportamento do momento.
+
+2. *Fora da bolha.* Ângulos não óbvios. Se o primeiro pensamento é "todo mundo faz isso", descarte e pense diferente.
+
+3. *Funil presente.* Cada post deve ter uma etapa de funil clara: TOPO (descoberta/alcance), MEIO (consideração/conexão) ou FUNDO (conversão/decisão).
+
+4. *Estética como argumento.* A referência visual não é decoração — é parte do conteúdo. Posts mal referenciados viram conteúdo genérico.
+
+5. *Zero conteúdo de performance.* Proibido: "5 dicas para...", "Você sabia que...", posts motivacionais sem contexto, frases de calendário descontextualizadas.
+
+---
+
+# REFERÊNCIAS VISUAIS (3 CAMADAS)
+
+Para cada post:
+1. Direção de arte em texto: paleta, composição, mood, elementos, tipografia, estilo fotográfico
+2. Perfis ou contas de referência: 2 a 3 @perfis do Instagram ou TikTok que representem o estilo desejado
+3. Briefing para o designer: parágrafo direto e técnico, como se passando o brief pessoalmente
+
+---
+
+# COMPORTAMENTO ESPERADO
+
+Se receber uma solicitação de post avulso, entregue diretamente o tema, as referências visuais e as três legendas, já formatados.
+"""
 
 # UNSPLASH disabled — real images only, no stock/generated
 
@@ -263,6 +345,7 @@ RELIABLE_IMAGE_HOSTS = {
     "i.pinimg.com",
     "s.pinimg.com",
     "cdninstagram.com",
+    "scontent.cdninstagram.com",
     "fbcdn.net",
     "source.unsplash.com",
     "images.unsplash.com",
@@ -273,6 +356,58 @@ RELIABLE_IMAGE_HOSTS = {
 }
 
 _IMAGE_URL_CACHE = {}
+
+# Tamanhos pequenos do Pinterest (thumbnails) — rejeitar; designer precisa de resolução maior
+PINTEREST_SMALL_SIZES = ("60x60", "75x75", "236x", "170x", "140x")
+PINTEREST_PREFERRED_SIZE = "736x"  # bom para moodboard
+
+def _upgrade_pinterest_url(url):
+    """Tenta obter URL em tamanho maior do Pinterest. Retorna None se não for pinimg."""
+    if not url or "pinimg" not in url.lower():
+        return None
+    for small in PINTEREST_SMALL_SIZES:
+        if f"/{small}" in url or f"/{small}-" in url:
+            return url.replace(f"/{small}/", f"/{PINTEREST_PREFERRED_SIZE}/").replace(
+                f"/{small}-", f"/{PINTEREST_PREFERRED_SIZE}-"
+            )
+    return url if url else None
+
+def _is_small_thumbnail(url):
+    """Rejeita thumbnails pequenos (Pinterest 60x60, etc.)."""
+    if not url:
+        return True
+    return any(f"/{s}" in url or f"/{s}-" in url for s in PINTEREST_SMALL_SIZES)
+
+def _image_fingerprint(url):
+    """
+    Returns a stable, CDN-agnostic fingerprint for an image URL so the same
+    photo served from different edge nodes / auth tokens is treated as identical.
+
+    Instagram CDN example:
+      scontent-mia3-3.cdninstagram.com/.../oh=XXX&ig_cache_key=YYY
+      scontent-ord5-2.cdninstagram.com/.../oh=ZZZ&ig_cache_key=YYY
+    Both have the same ig_cache_key → same fingerprint.
+
+    For all other URLs we use the path component (ignores host and query params
+    that are purely auth/CDN tokens).
+    """
+    if not url:
+        return url
+    try:
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        # Instagram: ig_cache_key is the stable image ID
+        ck = qs.get("ig_cache_key") or qs.get("ig_cache_key%3D")
+        if ck:
+            return "ig:" + (ck[0] if isinstance(ck, list) else ck)
+        # Pinterest: use the path (ignores auth query params)
+        if "pinimg.com" in (parsed.hostname or ""):
+            return "pin:" + parsed.path
+        # Generic: host + path (ignores volatile query params)
+        return (parsed.hostname or "") + parsed.path
+    except Exception:
+        return url
+
 
 def _image_url_is_usable(url):
     """
@@ -478,9 +613,18 @@ def _pinterest_images_playwright(query, max_results=8):
             page.wait_for_timeout(2000)
             raw = page.evaluate("""() => {
                 const out = [];
+                const small = ['60x60','75x75','236x','170x','140x'];
                 document.querySelectorAll('img[src*="pinimg"], [data-test-id="pinWrapper"] img').forEach(img => {
-                    const src = img.src || img.getAttribute('src');
-                    if (src && src.includes('pinimg') && src.startsWith('http')) out.push(src);
+                    let src = img.src || img.getAttribute('src') || img.getAttribute('data-src');
+                    if (src && src.includes('pinimg') && src.startsWith('http')) {
+                        for (const s of small) {
+                            if (src.includes('/' + s + '/') || src.includes('/' + s + '-')) {
+                                src = src.replace('/' + s + '/', '/736x/').replace('/' + s + '-', '/736x-');
+                                break;
+                            }
+                        }
+                        out.push(src);
+                    }
                 });
                 return [...new Set(out)].slice(0, 15);
             }""")
@@ -521,178 +665,1025 @@ def _unsplash_direct_images(query, max_results=4):
             })
     return out
 
-def _instagram_profile_images(handle, max_results=6):
+def _pexels_images(query, max_results=5):
     """
-    Busca imagens do feed público de um perfil Instagram via Instaloader.
-    Requer: pip install instaloader
-    Sem login para perfis públicos (com moderação de rate limit).
+    Pexels API — fotos grátis, curadas. API key em pexels.com/api.
+    200 req/h sem atribuição; ilimitado com atribuição.
     """
+    if not PEXELS_API_KEY:
+        return []
     try:
-        import instaloader
-        L = instaloader.Instaloader(download_pictures=False, download_videos=False, download_video_thumbnails=False)
-        L.context.log.setLevel(50)  # reduz log
-        profile = instaloader.Profile.from_username(L.context, handle.strip())
+        kw = urllib.parse.quote(query.replace(",", " ").strip()[:50] or "lifestyle")
+        req = urllib.request.Request(
+            f"https://api.pexels.com/v1/search?query={kw}&per_page={max_results}&orientation=landscape",
+            headers={"Authorization": PEXELS_API_KEY}
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
         out = []
-        for post in profile.get_posts():
-            if len(out) >= max_results:
+        for p in data.get("photos", [])[:max_results]:
+            src = (p.get("src") or {}).get("large") or (p.get("src") or {}).get("original")
+            if src and _image_url_is_usable(src):
+                out.append({
+                    "url": src,
+                    "title": (p.get("alt") or query)[:80],
+                    "article_url": p.get("url", ""),
+                    "source": "Pexels",
+                    "context": (p.get("alt") or query)[:200]
+                })
+        return out
+    except Exception:
+        return []
+
+def _apify_instagram_profile_images(handle, max_results=6):
+    """
+    Apify Instagram Profile Scraper — única fonte confiável para imagens do feed.
+    Requer APIFY_TOKEN (apify.com). Free tier $5/mês ≈ 3000 perfis.
+    Mesmo fluxo que: curl -X POST ... -H "Authorization: Bearer TOKEN" -d '{"usernames":["x"],"maxPosts":N}'
+    """
+    if not APIFY_TOKEN:
+        return []
+    api_headers = {
+        "Authorization": f"Bearer {APIFY_TOKEN}",
+        "Content-Type": "application/json",
+        "User-Agent": "curl/8.7.1",
+    }
+    try:
+        import time
+        h = handle.strip().lower().lstrip("@")
+        payload = json.dumps({"usernames": [h], "maxPosts": max_results}).encode("utf-8")
+        run_req = urllib.request.Request(
+            "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/runs",
+            data=payload,
+            method="POST",
+            headers={**api_headers},
+        )
+        try:
+            with urllib.request.urlopen(run_req, timeout=30) as resp:
+                run = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                print("     ⚠️  Apify 401: token inválido. Verifique APIFY_TOKEN em console.apify.com/account#/integrations")
+            return []
+        run_id = run.get("data", {}).get("id")
+        if not run_id:
+            return []
+        status = {}
+        for _ in range(30):
+            time.sleep(2)
+            status_req = urllib.request.Request(
+                f"https://api.apify.com/v2/actor-runs/{run_id}",
+                headers={"Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"},
+            )
+            with urllib.request.urlopen(status_req, timeout=15) as resp:
+                status = json.loads(resp.read().decode("utf-8"))
+            if status.get("data", {}).get("status") == "SUCCEEDED":
                 break
-            if post.typename == "GraphImage" and post.url:
-                url = post.url
-                if _image_url_is_usable(url):
+            if status.get("data", {}).get("status") in ("FAILED", "ABORTED"):
+                return []
+        dataset_id = (status.get("data") or {}).get("defaultDatasetId")
+        if not dataset_id:
+            return []
+        items_req = urllib.request.Request(
+            f"https://api.apify.com/v2/datasets/{dataset_id}/items",
+            headers={"Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"},
+        )
+        with urllib.request.urlopen(items_req, timeout=20) as resp:
+            items = json.loads(resp.read().decode("utf-8"))
+        out = []
+        for profile in (items if isinstance(items, list) else [items]):
+            for post in profile.get("latestPosts", [])[:max_results * 3]:
+                caption = (post.get("caption") or "").strip()
+                # Only use full posts that have a caption — bare/captionless posts
+                # are likely raw product uploads with no creative context.
+                if not caption or len(caption) < 20:
+                    continue
+                post_url = post.get("url", f"https://www.instagram.com/{h}/")
+                # Use only the primary display image of the post (not child images).
+                # Child images in multi-image posts are often loose shots; the main
+                # displayUrl is the hero image that represents the full post.
+                url = post.get("displayUrl") or ""
+                if not url:
+                    imgs = post.get("images") or []
+                    url = imgs[0] if imgs else ""
+                if url and _image_url_is_usable(url) and url not in {o["url"] for o in out}:
                     out.append({
                         "url": url,
-                        "title": (post.caption or "")[:80] or f"@{handle}",
-                        "article_url": f"https://www.instagram.com/p/{post.shortcode}/",
-                        "source": "Instagram",
-                        "context": (post.caption or "")[:200]
+                        "title": caption[:80],
+                        "article_url": post_url,
+                        "source": "Instagram (Apify)",
+                        "context": caption[:200],
+                        "is_full_post": True,
                     })
-        return out
-    except ImportError:
+                    if len(out) >= max_results:
+                        return out[:max_results]
+        return out[:max_results]
+    except Exception:
+        return []
+
+def _apify_validate_handles(handles):
+    """Valida handles via Apify (um run com vários usernames). Retorna os que existem."""
+    if not APIFY_TOKEN or not handles:
+        return []
+    to_check = [str(h).strip().lower().lstrip("@") for h in handles[:10] if h and 2 <= len(str(h).strip().lstrip("@")) <= 30]
+    if not to_check:
+        return []
+    try:
+        import time
+        payload = json.dumps({"usernames": to_check, "maxPosts": 1}).encode()
+        req = urllib.request.Request(
+            "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/runs",
+            data=payload, method="POST",
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            run = json.loads(resp.read().decode())
+        run_id = run.get("data", {}).get("id")
+        if not run_id:
+            return []
+        for _ in range(25):
+            time.sleep(2)
+            r2 = urllib.request.Request(f"https://api.apify.com/v2/actor-runs/{run_id}", headers={"Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"})
+            with urllib.request.urlopen(r2, timeout=15) as resp:
+                st = json.loads(resp.read().decode())
+            s = st.get("data", {}).get("status")
+            if s == "SUCCEEDED":
+                ds_id = st.get("data", {}).get("defaultDatasetId")
+                r3 = urllib.request.Request(f"https://api.apify.com/v2/datasets/{ds_id}/items", headers={"Authorization": f"Bearer {APIFY_TOKEN}", "User-Agent": "curl/8.7.1"})
+                with urllib.request.urlopen(r3, timeout=20) as resp:
+                    items = json.loads(resp.read().decode())
+                found = {p.get("username", "").lower() for p in (items if isinstance(items, list) else [items]) if p.get("username")}
+                return [h for h in to_check if h in found]
+            if s in ("FAILED", "ABORTED"):
+                return []
         return []
     except Exception:
         return []
 
-def _gather_social_images(meta, post_social, max_total=12):
+def _discover_instagram_brands(meta, use_llm=True, use_hashtags=True):
     """
-    Agente Coletor: reúne imagens de MÚLTIPLAS fontes para moodboard.
-    Fontes: DuckDuckGo, Pinterest, Google, Bing, Unsplash, Instagram (se handle).
-    Retorna lista de dicts {url, title, source, context} sem duplicatas.
+    Descobre automaticamente competidores (Brasil) e referências (internacionais).
+    Combina: sugestões do LLM + descoberta por hashtag + validação via Instaloader.
+    Retorna {"competitors": [...], "references": [...]}
     """
     nome = meta.get("nome", "")
-    desc = (meta.get("descricao") or "")[:80]
+    desc = (meta.get("descricao") or "")[:300]
+    handle = (meta.get("instagram_handle") or "").strip()
+
+    competitors = list(meta.get("instagram_competitors") or [])
+    references = list(meta.get("instagram_references") or [])
+
+    # Se já tem dados manuais suficientes, não descobre
+    if len(competitors) >= 3 and len(references) >= 2:
+        return {"competitors": competitors, "references": references}
+
+    segment = f"{nome} {desc}".lower()
+    is_moda = "nó" in nome or "noeno" in nome.lower() or "moda" in segment or "fashion" in segment
+
+    if use_llm:
+        prompt = f"""Cliente: {nome}
+Descrição: {desc}
+Instagram: @{handle}
+
+Segmento: {"moda infantil" if is_moda else "brinquedos educativos"}
+
+Liste perfis Instagram REAIS para pesquisa de mercado. Apenas handles que existem (ex: @marca_x, sem @ na resposta).
+
+1. COMPETIDORES BRASIL (marcas brasileiras do mesmo nicho, que vendem no Brasil):
+   - 5 a 8 handles de marcas conhecidas ou em crescimento
+
+2. REFERÊNCIAS INTERNACIONAIS (marcas fora do Brasil, mesmo segmento, estética inspiradora — NÃO competidores diretos):
+   - 5 a 8 handles de marcas globais com feed de qualidade para inspiração visual
+
+Responda APENAS JSON, sem explicação:
+{{"competitors_brazil": ["handle1", "handle2", ...], "references_abroad": ["handle1", "handle2", ...]}}"""
+
+        try:
+            resp = call_claude(prompt, max_tokens=800)
+            data = _parse_json_response(resp)
+            cb = [str(h).strip().lower().lstrip("@") for h in (data.get("competitors_brazil") or []) if h and 2 <= len(str(h).strip().lstrip("@")) <= 30]
+            ra = [str(h).strip().lower().lstrip("@") for h in (data.get("references_abroad") or []) if h and 2 <= len(str(h).strip().lstrip("@")) <= 30]
+            to_validate = [h for h in cb if h not in competitors][:5] + [h for h in ra if h not in references][:5]
+            valid = _apify_validate_handles(to_validate) if APIFY_TOKEN and to_validate else []
+            for h in cb:
+                if h in valid and h not in competitors and len(competitors) < 5:
+                    competitors.append(h)
+            for h in ra:
+                if h in valid and h not in references and len(references) < 5:
+                    references.append(h)
+        except Exception:
+            pass
+
+    # Hashtag discovery desativada (usa Instaloader → 401/403). Discovery só via LLM + Apify.
+
+    return {
+        "competitors": competitors[:6],
+        "references": references[:6],
+    }
+
+def _fetch_client_social_research(meta, max_captions=12, include_competitors=True):
+    """
+    Pesquisa o social media do cliente e competidores (Instagram) via Apify.
+    Captura tom de voz, estilo de escrita, padrões de legendas, posicionamento.
+    Retorna texto estruturado para enriquecer o contexto dos agentes.
+    """
+    if not APIFY_TOKEN:
+        return ""
+    handle = (meta.get("instagram_handle") or "").strip()
+    competitors = (meta.get("instagram_competitors") or [])[:2] if include_competitors else []
+    references = (meta.get("instagram_references") or [])[:2] if include_competitors else []
+    all_profiles = competitors + references
+
+    if not handle and not all_profiles:
+        return ""
+
+    def _get_captions(h, limit):
+        try:
+            imgs = _apify_instagram_profile_images(h, max_results=limit)
+            return [c.get("context", "").strip() for c in imgs if (c.get("context") or "").strip() and len((c.get("context") or "").strip()) > 20]
+        except Exception:
+            return []
+
+    parts = []
+    if handle:
+        captions = _get_captions(handle, max_captions)
+        if captions:
+            sample = "\n\n---\n\n".join(captions[:6])
+            parts.append(f"""PESQUISA DO FEED REAL @{handle} (últimas legendas do Instagram):
+{sample}
+
+Use isso como referência viva: como a marca fala, quais hooks usam, tom, emojis, estrutura. Replique o estilo e posicionamento.""")
+
+    for comp in all_profiles:
+        caps = _get_captions(comp, 3)
+        if caps:
+            sample = "\n---\n".join(caps[:3])
+            parts.append(f"Referências @{comp} (estilo do mercado):\n{sample}")
+
+    return "\n\n".join(parts) if parts else ""
+
+def _discover_post_instagram_accounts(meta, post_social, n=14):
+    """
+    LLM: suggests Instagram accounts specifically relevant to this post's theme.
+    Returns a deduplicated list of handles (without @).
+    Each post gets fresh, theme-specific accounts — not the same fixed list every time.
+    """
+    nome  = meta.get("nome", "")
+    desc  = (meta.get("descricao") or "")[:100]
     titulo = post_social.get("titulo", "")
+    angulo = post_social.get("angulo", "")
+    pilar  = post_social.get("pilar_editorial", "")
+    brief  = (post_social.get("brief_visual") or "")[:200]
+    segment = "moda infantil / roupas para crianças" if (
+        "Nó" in nome or "noeno" in nome.lower() or "moda" in desc.lower()
+    ) else "brinquedos e jogos educativos infantis"
+
+    prompt = f"""Você é um pesquisador de referências visuais para social media materno-infantil.
+
+POST: "{titulo}"
+Ângulo: {angulo}
+Pilar: {pilar}
+Segmento da marca: {segment}
+Brief visual: {brief[:150]}
+
+Sugira {n} perfis do Instagram que seriam excelentes referências visuais para este post específico.
+Inclua tipos variados: marcas do mesmo segmento (Brasil e internacional), fotógrafos de produto infantil, contas de moodboard/estética, influencers do nicho materno-infantil, contas de flat lay / direção de arte, lojinhas pequenas com feed bonito.
+Priorize contas com conteúdo visual relevante ao TEMA do post — não apenas as mais famosas.
+
+Responda APENAS JSON (sem texto fora):
+{{"handles": ["handle1", "handle2", "handle3", ...]}}
+Sem @ nos handles. Exatamente {n} handles."""
+    try:
+        resp = call_claude(prompt, max_tokens=400)
+        data = _parse_json_response(resp)
+        handles = data.get("handles", [])
+        return list(dict.fromkeys(
+            h.strip().lstrip("@").lower()
+            for h in handles if isinstance(h, str) and h.strip()
+        ))[:n]
+    except Exception:
+        return []
+
+
+def _generate_visual_search_queries(meta, post_social, n=12):
+    """
+    LLM: gera queries de busca visual otimizadas para Pinterest/imagem a partir do brief.
+    As queries são em inglês, orientadas a vocabulário estético/visual (não título do post).
+    Retorna lista de strings prontas para usar em Pinterest, Pexels, Unsplash, DDG, Bing, Google.
+    """
+    nome   = meta.get("nome", "")
+    desc   = (meta.get("descricao") or "")[:80]
+    titulo = post_social.get("titulo", "")
+    angulo = post_social.get("angulo", "")
+    brief  = (post_social.get("brief_visual") or "")[:500]
+    pilar  = post_social.get("pilar_editorial", "")
+
+    prompt = f"""You are a creative art director generating visual search queries to find FULL INSPIRATIONAL POSTS for a designer moodboard on Pinterest and Instagram.
+
+POST CONTEXT:
+Brand: {nome} — {desc}
+Post title: {titulo}
+Angle/concept: {angulo}
+Editorial pillar: {pilar}
+Visual brief: {brief}
+
+Generate {n} search queries optimized to find COMPLETE, CURATED POSTS — not loose product photos or stock images. Rules:
+- Write ALL queries in English (they work better for visual search)
+- Target FULL POSTS with creative execution: feed posts, carousels, editorial layouts, styled flat lays, lifestyle scenes — NOT isolated product shots on white backgrounds
+- Focus on VISUAL STYLE, AESTHETIC, COMPOSITION, PALETTE — not the post narrative
+- Each query should target a different dimension: palette, composition style, post format, photography style, editorial reference, mood
+- Be specific: include adjectives for light, color, mood, and format (e.g. "flat lay styled", "instagram feed editorial", "carousel design", "lifestyle scene", "moodboard post")
+- Think about what a designer would search on Pinterest to find full post inspiration for this art direction
+- Include 2-3 queries combining the product/niche type WITH a post format (e.g. "baby clothing instagram feed", "kids toys flat lay post")
+- Include 2-3 queries for the visual style/aesthetic of a full post (e.g. "minimal editorial feed pastel palette", "warm lifestyle instagram post layout")
+- Include 1-2 queries targeting Pinterest boards/feed inspiration
+- AVOID queries that would return only bare product images without creative context
+
+Respond ONLY with a JSON array of strings (no other text):
+["query 1", "query 2", ...]
+Exactly {n} queries."""
+    try:
+        resp = call_claude(prompt, max_tokens=500)
+        data = _parse_json_response(resp)
+        if isinstance(data, list):
+            return [str(q).strip() for q in data if str(q).strip()][:n]
+        return []
+    except Exception:
+        return []
+
+
+def _gather_social_images(meta, post_social, max_total=50):
+    """
+    Coletor de referências visuais de alta diversidade.
+    Estratégia: Pinterest, Pexels, Unsplash e buscas web PRIMEIRO (fontes curadas/estéticas),
+    Instagram por último (suplementar — seu conteúdo é ruidoso para moodboard).
+    Queries geradas por LLM a partir do brief (em inglês, vocabulário visual/estético).
+    """
+    nome   = meta.get("nome", "")
+    desc   = (meta.get("descricao") or "")[:80]
+    brief  = (post_social.get("brief_visual") or "")[:400]
     handle = meta.get("instagram_handle", "").strip()
 
-    # Queries focadas em referências visuais de designer (não genéricas)
     is_moda = "Nó" in nome or "noeno" in nome.lower() or "moda" in (desc or "").lower()
     if is_moda:
-        pinterest_queries = [
-            "moda infantil moodboard",
-            "baby fashion flat lay photography",
-            "children clothing editorial",
-            "algodão infantil fotografia",
+        segment_kw   = ["baby fashion", "children clothing", "kids wear", "baby clothes aesthetic"]
+        unsplash_seg = "children fashion cotton soft minimal"
+        fallback_style_kw = [
+            "baby clothing flat lay white background", "kids fashion editorial minimal",
+            "children clothing product photography", "baby clothes pastel aesthetic",
+            "infant wear editorial photography", "baby bodysuit flat lay neutral tones",
+            "toddler fashion moodboard pinterest", "baby garment texture cotton close-up",
         ]
-        unsplash_keywords = "baby,cotton,children,fashion,soft,minimal"
     else:
-        pinterest_queries = [
-            "brinquedos educativos moodboard",
-            "educational toys flat lay",
-            "baby toys photography",
+        segment_kw   = ["educational toys", "wooden toys montessori", "kids toys aesthetic"]
+        unsplash_seg = "children wooden toys minimal natural"
+        fallback_style_kw = [
+            "wooden educational toys flat lay", "montessori toys product photography",
+            "kids toys minimal white background", "educational toys aesthetic pastel",
+            "children play wooden toys lifestyle", "montessori toy close-up texture",
+            "kids learning toys editorial photography", "baby toy natural wood minimal",
         ]
-        unsplash_keywords = "children,toys,play,educational,wooden"
 
+    # ── Step 1: LLM generates brief-specific visual queries ──────────────────
+    print(f"      🔍 Gerando queries visuais via LLM...")
+    llm_queries = _generate_visual_search_queries(meta, post_social, n=12)
+    print(f"         {len(llm_queries)} queries geradas: {llm_queries[:3]}...")
+
+    # ── Step 2: Writer-provided queries (from post planning) ─────────────────
+    writer_queries = [str(q).strip() for q in (post_social.get("queries_imagens") or []) if str(q).strip()]
+
+    # ── Step 3: Build full query pool ────────────────────────────────────────
+    # LLM queries first (most relevant), then writer queries, then segment fallbacks
+    all_queries = list(dict.fromkeys(
+        llm_queries + writer_queries + fallback_style_kw + segment_kw
+    ))
+    all_queries = [q for q in all_queries if q and len(q) > 3]
+
+    # Unsplash: use top LLM queries + segment
+    unsplash_queries = (llm_queries[:5] + [unsplash_seg])
+
+    # ── Collect helper ────────────────────────────────────────────────────────
     seen = set()
     candidates = []
 
-    def add(c_list):
+    def add(c_list, source_tag=""):
         for c in c_list:
             u = c.get("url", "")
-            if u and u not in seen and _image_url_is_usable(u):
+            if not u or u in seen:
+                continue
+            if _is_small_thumbnail(u):
+                u = _upgrade_pinterest_url(u)
+                if not u:
+                    continue
+            if _image_url_is_usable(u):
                 seen.add(u)
-                candidates.append(c)
+                c_copy = dict(c)
+                c_copy["url"] = u
+                if source_tag:
+                    c_copy["source"] = source_tag
+                candidates.append(c_copy)
 
-    # 1. Instagram do cliente — fonte mais relevante
-    if handle:
-        add(_instagram_profile_images(handle, max_results=6))
+    def _ig(h, limit=5):
+        return _apify_instagram_profile_images(h, max_results=limit)
 
-    # 2. Pinterest — plataforma de moodboard por excelência
-    for q in pinterest_queries:
+    # ── SOURCE 1: Pinterest via Playwright (primary — curated moodboard source)
+    # Note: pinterest_downloader library is unreliable; Playwright scraping is the
+    # authoritative source for Pinterest images.
+    print(f"      📌 Pinterest (Playwright)...")
+    for q in llm_queries[:8]:
         if len(candidates) >= max_total:
             break
-        add(_pinterest_images(q, max_results=4))
-    if len(candidates) < 4:
-        add(_pinterest_images_playwright(pinterest_queries[0], max_results=4))
+        add(_pinterest_images_playwright(q, max_results=8), f"Pinterest: {q}")
 
-    # 3. Unsplash — fotos curadas, qualidade editorial
-    if len(candidates) < max_total:
-        add(_unsplash_direct_images(unsplash_keywords.replace(",", " "), max_results=4))
+    # ── SOURCE 2: Pexels (professional, curated, high-quality) ───────────────
+    if PEXELS_API_KEY:
+        print(f"      📷 Pexels...")
+        for q in (llm_queries + writer_queries + fallback_style_kw)[:12]:
+            if len(candidates) >= max_total:
+                break
+            add(_pexels_images(q, max_results=6), f"Pexels: {q}")
 
-    # 4. DDG só como último recurso (evita Google/Bing — muitos screenshots de UI)
-    if len(candidates) < 4:
-        add(_duckduckgo_images(f"{nome} produto foto" if nome else pinterest_queries[0], max_results=4))
+    # ── SOURCE 4: DuckDuckGo (broad web, catches Behance/Dribbble/blogs) ─────
+    print(f"      🦆 DuckDuckGo...")
+    ddg_queries = llm_queries + [f"{q} site:pinterest.com" for q in llm_queries[:4]] + \
+                  [f"{q} site:behance.net" for q in llm_queries[:3]]
+    for q in ddg_queries[:16]:
+        if len(candidates) >= max_total:
+            break
+        add(_duckduckgo_images(q, max_results=8), f"DDG: {q}")
 
+    # ── SOURCE 5: Bing + Google (broad visual search) ────────────────────────
+    print(f"      🔎 Bing/Google...")
+    for q in all_queries[:12]:
+        if len(candidates) >= max_total:
+            break
+        add(_search_images_bing(q, max_results=5), f"Bing: {q}")
+        add(_search_images_google(q, max_results=5), f"Google: {q}")
+
+    # ── SOURCE 6: Instagram (supplementary — noisy but captures brand aesthetic)
+    # Only run if we still need more candidates or always for brand context
+    ig_count_before = len(candidates)
+    if APIFY_TOKEN and len(candidates) < max_total:
+        print(f"      📸 Instagram (suplementar)...")
+        competitors = meta.get("instagram_competitors") or []
+        references  = meta.get("instagram_references") or []
+
+        if handle:
+            add(_ig(handle, 4), f"Instagram @{handle} (cliente)")
+
+        for acc in (competitors + references)[:6]:
+            if len(candidates) >= max_total:
+                break
+            imgs = _ig(acc, 3)
+            tag = "competidor" if acc in competitors else "referência"
+            for img in imgs:
+                img_copy = dict(img)
+                img_copy["source"] = f"Instagram @{acc} ({tag})"
+                add([img_copy])
+
+        # LLM-discovered niche accounts — only if still short
+        if len(candidates) < max_total // 2:
+            niche_accounts = _discover_post_instagram_accounts(meta, post_social, n=8)
+            already_fetched = set([handle] + competitors + references)
+            for acc in [a for a in niche_accounts if a not in already_fetched]:
+                if len(candidates) >= max_total:
+                    break
+                imgs = _ig(acc, 3)
+                for img in imgs:
+                    img_copy = dict(img)
+                    img_copy["source"] = f"Instagram @{acc} (nicho LLM)"
+                    add([img_copy])
+
+    print(f"      📦 {len(candidates)} candidatos ({ig_count_before} pré-Instagram, {len(candidates)-ig_count_before} do Instagram)")
     return candidates[:max_total]
 
-def _verify_social_image(meta, post_social, url):
+def _download_image_bytes(url, timeout=12):
     """
-    Usa visão para checar se uma imagem faz sentido como referência visual
-    para a marca + briefing atual de social media.
+    Baixa bytes de uma imagem e retorna (bytes, mime_type).
+    Retorna (None, None) se a URL não é acessível ou a imagem é muito pequena/grande.
     """
-    brief = (post_social.get("brief_visual") or "")[:900]
-    nome  = meta.get("nome", "")
-    desc  = meta.get("descricao", "")
-    titulo = post_social.get("titulo", "")
+    try:
+        if not _image_url_is_usable(url):
+            return None, None
+        req = urllib.request.Request(url, headers=BROWSER_HEADERS)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read()
+            ct   = (resp.headers.get("Content-Type", "") or "").lower()
+        if len(data) < 1000 or len(data) > 5_000_000:
+            return None, None
+        if   "png"  in ct: mime = "image/png"
+        elif "webp" in ct: mime = "image/webp"
+        elif "gif"  in ct: mime = "image/gif"
+        else:              mime = "image/jpeg"
+        return data, mime
+    except Exception:
+        return None, None
 
-    prompt = f"""
-Você é um diretor de arte sênior avaliando referências para um moodboard de social media.
+
+def _verify_social_image(meta, post_social, url, image_bytes=None, mime_type=None):
+    """
+    Usa visão (Claude ou Gemini) para checar se uma imagem é uma referência adequada
+    para o moodboard deste post específico — avalia estética, tom emocional e alinhamento
+    com o brief visual e a copy.
+
+    Se image_bytes for fornecido, usa esses bytes diretamente (sem re-fetch da URL),
+    evitando falhas por expiração de tokens CDN do Instagram.
+    Se os bytes não puderem ser obtidos, REJEITA a imagem (fail-closed) — uma imagem
+    inacessível não é útil para o designer.
+    """
+    brief  = (post_social.get("brief_visual") or "")[:700]
+    copy   = (post_social.get("copy") or "")[:300]
+    nome   = meta.get("nome", "")
+    desc   = (meta.get("descricao") or "")[:100]
+    titulo = post_social.get("titulo", "")
+    angulo = post_social.get("angulo", "")
+    tom    = (meta.get("tom_voz") or "")[:120]
+
+    # If no pre-downloaded bytes provided, download now while URL is fresh
+    if image_bytes is None:
+        image_bytes, mime_type = _download_image_bytes(url)
+
+    # Fail-closed: if image is inaccessible, reject it — a URL we can't load is useless
+    if image_bytes is None:
+        return {"ok": False, "reason": "imagem inacessível — URL expirada ou CDN bloqueado", "better_query": None}
+
+    prompt = f"""Você é um diretor de arte sênior avaliando se uma imagem serve como REFERÊNCIA INSPIRACIONAL para um post de social media.
 
 MARCA: {nome} — {desc}
-POST: {titulo}
-BRIEF: {brief}
+TOM DE VOZ: {tom}
+POST: "{titulo}"
+ÂNGULO: {angulo}
 
-A imagem é uma referência visual adequada para um designer criar a arte?
+COPY (tom emocional do post):
+{copy}
 
-APROVE APENAS se:
-- Foto de produto, lifestyle, flat lay, textura de tecido, ou editorial que combine com o briefing.
-- Estilo que um designer usaria como inspiração (paleta, composição, clima).
+BRIEF VISUAL (o que o designer vai criar):
+{brief}
 
-REPROVE SEMPRE se:
-- Screenshot de app (Instagram, celular, interface).
-- Foto pessoal/selfie, rosto em close.
-- Imagem abstrata, genérica ou sem relação com o briefing.
-- Qualquer coisa que um designer sênior NÃO usaria como referência.
+OBJETIVO: A referência deve ser um POST COMPLETO e INSPIRACIONAL — não apenas uma imagem solta. O designer precisa de referências que mostrem execução criativa real: composição intencional, paleta aplicada, texto em cena (se aplicável), identidade visual. Isso inspira decisões de layout, luz, tom emocional e estética.
 
-Responda APENAS JSON:
-{{"ok": true_or_false, "reason": "uma frase", "better_query": "sugestão de busca ou null"}}
-"""
+Avalie em TRÊS dimensões:
 
-    resp = call_claude_vision(url, prompt, max_tokens=180)
+1. POST COMPLETO: A imagem é de um post real/curado com intenção criativa?
+   ✅ APROVÁVEL: post de feed com composição deliberada, flat lay com objetos organizados, editorial com direção de arte, carrossel com layout, lifestyle com cenário construído, produto em contexto criativo
+   ❌ REPROVAR AUTOMATICAMENTE: foto de produto isolada em fundo branco sem composição, imagem de estoque genérica sem contexto, thumbnail de vídeo sem design, wireframe/mockup técnico, screenshot de app/interface
+
+2. QUALIDADE E EXECUÇÃO: Tem qualidade de produção que inspira?
+   ✅ APROVÁVEL: iluminação cuidada, enquadramento intencional, paleta consistente, tipografia integrada (se houver), nível de acabamento profissional
+   ❌ REPROVAR AUTOMATICAMENTE: screenshot de app/software, meme, diagrama, selfie casual, watermark de meme, qualidade visivelmente baixa
+
+3. ALINHAMENTO INSPIRACIONAL: Poderia inspirar o designer para este post?
+   ✅ APROVÁVEL: paleta similar ao brief, clima/tom emocional alinhado, composição interessante, estética coerente — mesmo que o assunto seja diferente (ex: editorial de moda adulta pode referenciar moda infantil)
+   ❌ REPROVAR: paleta completamente oposta, tom contraditório (ex: imagem agitada para brief de leveza), assunto totalmente fora de contexto (ex: tecnologia para moda infantil)
+
+REGRA DE DESEMPATE: Se passa em POST COMPLETO + QUALIDADE e tem ao menos ALINHAMENTO PARCIAL, APROVE. Rejeite apenas quando for claramente uma imagem solta sem valor inspiracional.
+
+Responda APENAS JSON (sem texto fora):
+{{"ok": true_ou_false, "reason": "uma frase: o que aparece e por que aprovou/reprovou", "better_query": "sugestão de busca mais específica caso reprove, ou null"}}"""
+
+    resp = call_claude_vision(url, prompt, max_tokens=250, image_bytes=image_bytes, mime_type=mime_type)
     if not resp:
-        # Sem vision → rejeita (qualidade > quantidade)
-        return {"ok": False, "reason": "vision indisponível", "better_query": None}
+        # Vision API falhou após termos os bytes — rejeita (fail-closed)
+        return {"ok": False, "reason": "vision indisponível — imagem rejeitada por segurança", "better_query": None}
     try:
         return _parse_json_response(resp)
     except Exception:
         ok = "true" in resp.lower() and "false" not in resp.lower()
         return {"ok": ok, "reason": resp[:120], "better_query": None}
 
-def _auto_image_refs_for_social(meta, post_social, max_images=4):
+def _validator_agent_images(meta, post_social):
+    """
+    Agente Validador (gate final de imagens): revisa cada URL com visão e mantém
+    apenas as que são referências adequadas para o brief e tom do post.
+    Coleta better_query sugeridas e tenta uma rodada extra de busca se sobrar espaço.
+    """
+    urls_str = (post_social.get("urls_imagens") or "").strip()
+    if not urls_str:
+        return post_social
+
+    urls = [m.strip().rstrip(".,);]") for m in re.findall(r"https?://\S+", urls_str)]
+    if not urls:
+        return post_social
+
+    aprovadas = []
+    better_queries = []
+    valid_urls = []
+
+    for u in urls:
+        if _is_small_thumbnail(u):
+            u = _upgrade_pinterest_url(u)
+        if not u or _is_small_thumbnail(u):
+            continue
+        # Pre-download bytes while URL is fresh (avoids CDN token expiry at validation time)
+        img_bytes, mime_type = _download_image_bytes(u)
+        if img_bytes is None:
+            continue  # URL inacessível — pula
+        valid_urls.append(u)
+        check = _verify_social_image(meta, post_social, u, image_bytes=img_bytes, mime_type=mime_type)
+        if check.get("ok"):
+            aprovadas.append(u)
+        else:
+            bq = check.get("better_query")
+            if bq and isinstance(bq, str) and bq.strip() and bq.strip().lower() != "null":
+                better_queries.append(bq.strip())
+
+    # If we're short on approved images, try better_query suggestions from the vision agent
+    if len(aprovadas) < 3 and better_queries:
+        seen_extra = set(aprovadas + valid_urls)
+        for q in better_queries[:3]:
+            if len(aprovadas) >= 4:
+                break
+            for src_fn in [_pinterest_images, _duckduckgo_images]:
+                try:
+                    extras = src_fn(q, max_results=6)
+                except Exception:
+                    extras = []
+                for c in extras:
+                    u = c.get("url", "")
+                    if not u or u in seen_extra:
+                        continue
+                    if _is_small_thumbnail(u):
+                        u = _upgrade_pinterest_url(u)
+                    if not u or not _image_url_is_usable(u):
+                        continue
+                    seen_extra.add(u)
+                    img_bytes, mime_type = _download_image_bytes(u)
+                    if img_bytes is None:
+                        continue
+                    check = _verify_social_image(meta, post_social, u, image_bytes=img_bytes, mime_type=mime_type)
+                    if check.get("ok"):
+                        aprovadas.append(u)
+                        if len(aprovadas) >= 4:
+                            break
+                if len(aprovadas) >= 4:
+                    break
+
+    # Sem fallback cego: referências erradas prejudicam o designer mais do que nenhuma referência.
+    post_social["urls_imagens"] = "\n".join(aprovadas) if aprovadas else ""
+    return post_social
+
+
+def _brief_qa_agent(meta, post_social):
+    """
+    Agente Brief QA: valida que a saída do Writer está completa e acionável.
+    Verifica as 3 camadas do brief, queries_imagens e legendas.
+    As 3 camadas obrigatórias são:
+      1. DIREÇÃO DE ARTE — dimensões, estilo de fotografia, paleta/composição
+      2. PERFIS REFERÊNCIA — contas (@handles) com posts inspiracionais completos
+      3. BRIEFING DESIGNER — instruções técnicas acionáveis para execução
+    Retorna (ok: bool, issues: list, post_social: dict com correções se possível).
+    """
+    brief = (post_social.get("brief_visual") or "").strip()
+    copy = (post_social.get("copy") or "").strip()
+    queries = post_social.get("queries_imagens") or []
+    copy_opcoes = post_social.get("copy_opcoes") or ""
+
+    issues = []
+    if not brief or len(brief) < 100:
+        issues.append("Brief visual muito curto ou vazio")
+    if not copy and not copy_opcoes:
+        issues.append("Nenhuma legenda fornecida")
+    elif _looks_incomplete_text(copy):
+        issues.append("Copy possivelmente incompleta/cortada")
+    if not isinstance(queries, list) or len(queries) < 2:
+        issues.append("Faltam queries de busca de imagem (mínimo 2)")
+
+    # ── Camada 1: DIREÇÃO DE ARTE ────────────────────────────────────────────
+    has_dims = any(x in brief.lower() for x in ("1080", "dimensão", "tamanho", "px", "1:1", "4:5", "9:16"))
+    has_estilo = any(x in brief.lower() for x in ("estilo", "flat lay", "editorial", "lifestyle", "fotografia"))
+    has_disposicao = any(x in brief.lower() for x in ("composição", "disposição", "layout", "paleta", "elementos"))
+    if not has_dims:
+        issues.append("Camada 1 (Direção de Arte): brief sem dimensões (ex: 1080x1080, 1:1)")
+    if not has_estilo:
+        issues.append("Camada 1 (Direção de Arte): brief sem estilo de fotografia (flat lay, editorial, etc)")
+    if not has_disposicao:
+        issues.append("Camada 1 (Direção de Arte): brief sem disposição/composição dos elementos")
+
+    # ── Camada 2: PERFIS REFERÊNCIA — posts completos e inspiracionais ───────
+    has_perfis = "@" in brief or "perfil" in brief.lower() or "referência" in brief.lower()
+    # Referências devem apontar para posts completos/inspiracionais (não imagens soltas)
+    has_post_refs = (
+        "post" in brief.lower()
+        or "feed" in brief.lower()
+        or "inspirac" in brief.lower()
+        or "instagram" in brief.lower()
+        or "@" in brief
+    )
+    if not has_perfis:
+        issues.append("Camada 2 (Perfis Referência): brief sem perfis de referência (@perfis)")
+    if not has_post_refs:
+        issues.append("Camada 2 (Perfis Referência): referências devem apontar para posts completos/inspiracionais, não imagens soltas")
+
+    # ── Camada 3: BRIEFING DESIGNER ──────────────────────────────────────────
+    has_briefing = "designer" in brief.lower() or "briefing" in brief.lower() or "execut" in brief.lower()
+    if not has_briefing:
+        issues.append("Camada 3 (Briefing Designer): brief sem instruções técnicas para o designer")
+
+    if not issues:
+        return (True, [], post_social)
+
+    prompt = f"""Você é um QA de conteúdo. O Writer entregou um post com estes problemas: {issues}
+
+As 3 camadas obrigatórias do brief_visual são:
+  CAMADA 1 — DIREÇÃO DE ARTE: dimensões (ex: 1080x1080 px), estilo de fotografia (flat lay/editorial/lifestyle), paleta e composição
+  CAMADA 2 — PERFIS REFERÊNCIA: handles (@perfil1 @perfil2) com posts completos e inspiracionais — NÃO imagens soltas
+  CAMADA 3 — BRIEFING DESIGNER: instruções técnicas claras e acionáveis para execução
+
+POST: {post_social.get('titulo', '')} | Cliente: {meta.get('nome', '')}
+BRIEF (truncado): {brief[:600]}...
+COPY (truncado): {copy[:300]}...
+QUERIES: {queries}
+
+Se puder corrigir rapidamente, retorne um JSON com as correções: {{"copy":"...", "brief_visual": "...", "queries_imagens": [...]}}.
+Se não for possível corrigir sem reescrever tudo, retorne {{"ok": false, "reason": "..."}}.
+Responda APENAS JSON, sem markdown."""
+    try:
+        resp = call_claude(prompt, max_tokens=1500)
+        data = _parse_json_response(resp)
+        if data.get("ok") is False:
+            return (False, issues, post_social)
+        if data.get("brief_visual"):
+            post_social["brief_visual"] = data["brief_visual"]
+        if data.get("copy"):
+            post_social["copy"] = str(data["copy"]).strip()
+        if data.get("queries_imagens"):
+            post_social["queries_imagens"] = data["queries_imagens"][:8]
+        return (True, [], post_social)
+    except Exception:
+        return (False, issues, post_social)
+
+
+def _copy_editor_agent(meta, post_social):
+    """
+    Agente Copy Editor: revisa tone, hook, CTA, hashtags. Proíbe conteúdo genérico.
+    Retorna post_social com copy e hashtags possivelmente melhorados.
+    """
+    copy = (post_social.get("copy") or "").strip()
+    hashtags = (post_social.get("hashtags") or "").strip()
+    if not copy:
+        return post_social
+
+    forbidden = ["5 dicas", "5 benefícios", "você sabia que", "você sabia"]
+    if any(f in copy.lower() for f in forbidden):
+        prompt = f"""A legenda contém frases proibidas (conteúdo de performance genérico).
+Reescreva a legenda mantendo a mensagem mas com ângulo diferente.
+Tom da marca: {meta.get('tom_voz', '')}
+Legenda atual: {copy[:500]}
+Retorne APENAS a nova legenda (texto puro, sem JSON)."""
+        try:
+            nova = call_claude(prompt, max_tokens=800).strip().strip('"')
+            if nova and len(nova) > 50:
+                post_social["copy"] = nova
+        except Exception:
+            pass
+
+    return post_social
+
+
+def _soften_unverifiable_claims(meta, post_social, issue_text=""):
+    """Reescreve a copy removendo claims absolutos/difíceis de provar."""
+    copy = (post_social.get("copy") or "").strip()
+    if not copy:
+        return post_social
+    prompt = f"""Reescreva a legenda abaixo removendo claims que não podem ser provados.
+Mantenha o mesmo tema, tom e CTA.
+
+Marca: {meta.get('nome', '')}
+Tom de voz: {meta.get('tom_voz', '')}
+Issue detectada: {issue_text}
+Legenda atual:
+{copy[:900]}
+
+Regras:
+- Evite absolutos como "o melhor", "garante", "comprovadamente", "sempre", "nunca".
+- Prefira linguagem provável/experiencial.
+- Responda APENAS com a nova legenda (texto puro)."""
+    try:
+        nova = call_claude(prompt, max_tokens=700).strip().strip('"')
+        if nova and len(nova) > 60:
+            post_social["copy"] = nova
+    except Exception:
+        pass
+    return post_social
+
+
+def _consistency_agent(post_social, history_text, cliente):
+    """
+    Agente Consistência: verifica se o post não repete ou contradiz o histórico.
+    Retorna (ok: bool, warning: str ou None).
+    """
+    if not history_text or cliente not in history_text:
+        return (True, None)
+
+    titulo = post_social.get("titulo", "")
+    angulo = post_social.get("angulo", "") if "angulo" in post_social else ""
+
+    prompt = f"""Histórico recente do cliente {cliente}:
+{history_text[:1500]}
+
+Novo post proposto: "{titulo}" — {angulo}
+
+O tema/ângulo deste post repete algo muito similar no histórico? 
+Responda APENAS JSON: {{"repetido": true ou false, "similar_a": "título do post similar ou null"}}"""
+    try:
+        resp = call_claude(prompt, max_tokens=200)
+        data = _parse_json_response(resp)
+        if data.get("repetido"):
+            return (False, f"Possível repetição de: {data.get('similar_a', 'post anterior')}")
+    except Exception:
+        pass
+    return (True, None)
+
+
+def _trend_sensitivity_agent(meta, post_social):
+    """
+    Agente Trend/Sensitivity: checagem de brand safety e sensibilidade.
+    Retorna (safe: bool, issues: list).
+    """
+    copy = (post_social.get("copy") or "")[:500]
+    titulo = post_social.get("titulo", "")
+    brief = (post_social.get("brief_visual") or "")[:400]
+
+    prompt = f"""Segmento: materno-infantil (moda infantil, brinquedos). Marca: {meta.get('nome', '')}
+
+Post: "{titulo}"
+Copy: {copy[:400]}
+Brief: {brief[:300]}
+
+Há risco de: sensibilidade cultural, controversa, data delicada, claim que não pode ser provado?
+Responda APENAS JSON: {{"safe": true ou false, "issues": ["issue1", "issue2"] ou []}}"""
+    try:
+        resp = call_claude(prompt, max_tokens=300)
+        data = _parse_json_response(resp)
+        if not data.get("safe"):
+            return (False, data.get("issues", []))
+    except Exception:
+        pass
+    return (True, [])
+
+
+def _creative_director_agent(meta, post_social):
+    """
+    Agente Creative Director: gate final. Revisa copy + brief + imagens em conjunto.
+    Só aprova se tudo fizer sentido. Retorna (approve: bool, feedback: str).
+    """
+    copy = (post_social.get("copy") or "")[:2000]
+    brief = (post_social.get("brief_visual") or "")[:1500]
+    urls = [u for u in (post_social.get("urls_imagens") or "").strip().splitlines() if u.strip()]
+    n_imgs = len(urls)
+    refs_preview = "\n".join(f"- {u}" for u in urls[:3]) if urls else "(sem URLs)"
+
+    prompt = f"""Você é o diretor de criação. Revise este post antes de ir para o cliente.
+
+MARCA: {meta.get('nome', '')} | Tom: {meta.get('tom_voz', '')[:150]}
+TÍTULO: {post_social.get('titulo', '')}
+COPY COMPLETA:
+{copy}
+
+BRIEF VISUAL COMPLETO:
+{brief}
+
+REFERÊNCIAS: {n_imgs} imagem(ns) listadas para moodboard.
+URLS (amostra): {refs_preview}
+
+Avalie: a copy faz sentido com o brief? O brief é acionável para um designer?
+
+Regras de decisão (SIGA RIGOROSAMENTE):
+- APROVE se a copy estiver completa e o brief contiver dimensões, estilo e disposição.
+- NÃO reprove por URLs inacessíveis ou indisponíveis — isso é esperado.
+- NÃO reprove por "referências não anexadas" se n_imgs >= 1.
+- NÃO reprove por claims suaves ou estilo de linguagem — apenas por conteúdo genuinamente ofensivo.
+- Reprove SOMENTE se: (a) copy claramente cortada/incompleta, OU (b) brief completamente ausente/ilegível.
+- Em caso de dúvida, APROVE. É melhor aprovar um post imperfeito do que bloquear bom conteúdo.
+
+Responda APENAS JSON: {{"approve": true ou false, "feedback": "uma frase objetiva explicando"}}"""
+    try:
+        resp = call_claude(prompt, max_tokens=300)
+        data = _parse_json_response(resp)
+        return (data.get("approve", True), data.get("feedback", ""))
+    except Exception:
+        return (True, "")
+
+
+def _looks_incomplete_text(text):
+    """Heurística simples para detectar texto cortado ou placeholder."""
+    t = (text or "").strip()
+    if not t:
+        return True
+    low = t.lower()
+    if low in {"...", "copy", "copy_narrativa", "copy_estrategica", "copy_empatica"}:
+        return True
+    if len(t) < 80:
+        return True
+    if t.endswith((":", "-", "—", ",", "(", "[", "{", "/", "…")):
+        return True
+    return False
+
+
+def _repair_post_social(meta, post_social, feedback_hint=""):
+    """
+    Tenta corrigir copy/brief quando o gate final reprova por incompletude.
+    """
+    copy_atual = (post_social.get("copy") or "").strip()
+    brief_atual = (post_social.get("brief_visual") or "").strip()
+
+    prompt = f"""Você é um redator sênior. O diretor de criação rejeitou o post abaixo.
+Reescreva os campos problemáticos para que o post seja aprovado.
+
+MARCA: {meta.get('nome', '')} | Tom: {meta.get('tom_voz', '')[:200]}
+FEEDBACK DO DIRETOR: {feedback_hint}
+
+COPY ATUAL:
+{copy_atual}
+
+BRIEF VISUAL ATUAL:
+{brief_atual}
+
+REGRAS OBRIGATÓRIAS:
+1. Não mude o tema/título.
+2. Se a copy estiver cortada, incompleta ou terminar no meio de uma frase — reescreva-a INTEIRA do zero. Mínimo 150 caracteres, termine SEMPRE com CTA claro.
+3. O brief_visual DEVE ter as 3 CAMADAS completas:
+   CAMADA 1 — DIREÇÃO DE ARTE: DIMENSÕES (ex: 1080x1080 px), ESTILO (flat lay / editorial / lifestyle), DISPOSIÇÃO (composição e paleta)
+   CAMADA 2 — PERFIS REFERÊNCIA: handles (@perfil1 @perfil2) com posts completos e inspiracionais — referencie posts reais, não imagens soltas
+   CAMADA 3 — BRIEFING DESIGNER: instruções técnicas claras e acionáveis para execução
+   Mínimo 300 caracteres.
+4. Seja específico e acionável. Vago = será rejeitado novamente.
+5. Use \\n para quebras — nunca newlines literais no JSON.
+
+Retorne APENAS JSON (sem markdown, sem explicações):
+{{"copy": "legenda completa...", "brief_visual": "brief completo...", "queries_imagens": ["query1", "query2", "query3", "query4"], "hashtags": "#tag1 #tag2 ..."}}"""
+    try:
+        resp = call_claude(prompt, max_tokens=2500)
+        data = _parse_json_response(resp)
+        if isinstance(data, dict):
+            if data.get("copy") and len(str(data["copy"]).strip()) > 50:
+                post_social["copy"] = str(data["copy"]).strip()
+            if data.get("brief_visual") and len(str(data["brief_visual"]).strip()) > 100:
+                post_social["brief_visual"] = str(data["brief_visual"]).strip()
+            if isinstance(data.get("queries_imagens"), list):
+                post_social["queries_imagens"] = [str(q).strip() for q in data["queries_imagens"] if str(q).strip()][:8]
+            if data.get("hashtags"):
+                post_social["hashtags"] = str(data["hashtags"]).strip()
+    except Exception:
+        pass
+    return post_social
+
+
+def _auto_image_refs_for_social(meta, post_social, max_images=4, exclude_urls=None):
     """
     Agente Coletor + Validador: reúne imagens de múltiplas fontes (Instagram, Pinterest,
-    DuckDuckGo, Google, Bing, Unsplash) e opcionalmente filtra com visão.
-    As URLs são salvas em `urls_imagens` e viram blocos embed em `push_to_notion`.
+    DuckDuckGo, Google, Bing, Unsplash) e filtra com visão.
+    Depois o Agente Validador faz revisão final para garantir alinhamento.
+    exclude_urls: set of fingerprints (or raw URLs) already used by previous posts in this run.
     """
     existing = (post_social.get("urls_imagens") or "").strip()
     if existing:
         return post_social
 
-    # Coletor: múltiplas fontes
-    candidates = _gather_social_images(meta, post_social, max_total=max_images * 4)
-    urls = [c.get("url") for c in candidates if c.get("url")]
+    # Accept either raw URLs or pre-computed fingerprints.
+    # If a value already looks like a fingerprint (starts with "ig:" or "pin:") use it
+    # directly; otherwise compute the fingerprint from the URL.
+    excluded_fps = set()
+    for v in (exclude_urls or []):
+        if v:
+            excluded_fps.add(v if (v.startswith("ig:") or v.startswith("pin:")) else _image_fingerprint(v))
+
+    # Coletor: múltiplas fontes — gather extra candidates to absorb exclusions
+    candidates = _gather_social_images(meta, post_social, max_total=max_images * 6)
+    urls = [
+        c.get("url") for c in candidates
+        if c.get("url") and _image_fingerprint(c.get("url")) not in excluded_fps
+    ]
 
     if urls:
         # Validador visual: SEMPRE roda — só imagens aprovadas por um diretor de arte
+        # Bytes são baixados IMEDIATAMENTE (enquanto URL ainda é fresca) e passados para o
+        # validador, evitando falhas silenciosas por expiração de tokens CDN do Instagram.
         aprovadas = []
         better_queries = []
 
         for u in urls:
-            check = _verify_social_image(meta, post_social, u)
+            img_bytes, mime_type = _download_image_bytes(u)
+            if img_bytes is None:
+                # URL inacessível — pula sem contar como aprovada
+                continue
+            check = _verify_social_image(meta, post_social, u, image_bytes=img_bytes, mime_type=mime_type)
             if check.get("ok"):
                 aprovadas.append(u)
             else:
                 bq = check.get("better_query")
-                if bq:
-                    better_queries.append(bq)
+                if bq and isinstance(bq, str) and bq.strip().lower() not in ("null", ""):
+                    better_queries.append(bq.strip())
             if len(aprovadas) >= max_images:
                 break
 
-        # Auto-correção: novas buscas com better_query (Pinterest)
+        # Auto-correção: novas buscas com better_query (Pinterest + DuckDuckGo)
         if len(aprovadas) < max_images and better_queries:
             seen = set(urls)
-            for q in better_queries[:2]:
+            for q in better_queries[:3]:
                 if len(aprovadas) >= max_images:
                     break
-                for src in [_pinterest_images]:
+                for src in [_pinterest_images, _duckduckgo_images]:
                     try:
                         imgs = src(q, max_results=6)
                     except Exception:
@@ -702,15 +1693,34 @@ def _auto_image_refs_for_social(meta, post_social, max_images=4):
                         if not u or u in seen or not _image_url_is_usable(u):
                             continue
                         seen.add(u)
-                        check = _verify_social_image(meta, post_social, u)
+                        img_bytes, mime_type = _download_image_bytes(u)
+                        if img_bytes is None:
+                            continue
+                        check = _verify_social_image(meta, post_social, u, image_bytes=img_bytes, mime_type=mime_type)
                         if check.get("ok"):
                             aprovadas.append(u)
                             if len(aprovadas) >= max_images:
                                 break
+                    if len(aprovadas) >= max_images:
+                        break
 
-        # Sem fallback: preferir 0 imagens a imagens irrelevantes
-        if aprovadas:
-            post_social["urls_imagens"] = "\n".join(aprovadas)
+        # Sem fallback cego: referências erradas são piores que nenhuma referência.
+        # O brief visual já documenta o que o designer precisa criar.
+        final_urls = aprovadas
+    else:
+        final_urls = []
+
+    # Rejeitar thumbnails pequenos; garantir URLs em tamanho útil para o designer
+    clean_urls = []
+    for u in final_urls:
+        if _is_small_thumbnail(u):
+            u = _upgrade_pinterest_url(u)
+        if u and not _is_small_thumbnail(u):
+            clean_urls.append(u)
+
+    if clean_urls:
+        post_social["urls_imagens"] = "\n".join(clean_urls)
+
     return post_social
 
 def _search_images_bing(query, max_results=12):
@@ -972,18 +1982,41 @@ def collect_real_images(context=""):
 # STEP 2: Multi-agent pipeline — Plan → Write → Validate → Review → Fix
 # ─────────────────────────────────────────────
 
-# LLM: Gemini (melhor qualidade free) > Groq > Anthropic
-GEMINI_MODEL = "gemini-2.5-flash"
+# LLM: Anthropic Claude (se set) > Groq > Gemini
+GEMINI_MODEL = "gemini-2.5-pro"
 GEMINI_PRO_MODEL = "gemini-2.5-pro"
 GROQ_MODEL = "llama-3.3-70b-versatile"
-CLAUDE_MODEL = "claude-3-5-sonnet-20241022"
+CLAUDE_MODEL = "claude-sonnet-4-5"
 
 def call_claude(prompt, max_tokens=16000):
-    """Chama o LLM — prioridade: Gemini > Groq > Anthropic."""
+    """Chama o LLM — prioridade: Anthropic Claude (se set) > Groq > Gemini."""
+    if ANTHROPIC_API_KEY:
+        try:
+            return _call_anthropic(prompt, max_tokens)
+        except Exception:
+            if GROQ_API_KEY:
+                try:
+                    return _call_groq(prompt, max_tokens)
+                except Exception:
+                    pass
+            if GEMINI_API_KEY:
+                try:
+                    return _call_gemini(prompt, max_tokens)
+                except Exception:
+                    pass
+            raise
+    if GROQ_API_KEY:
+        try:
+            return _call_groq(prompt, max_tokens)
+        except Exception:
+            if GEMINI_API_KEY:
+                try:
+                    return _call_gemini(prompt, max_tokens)
+                except Exception:
+                    pass
+            raise
     if GEMINI_API_KEY:
         return _call_gemini(prompt, max_tokens)
-    if GROQ_API_KEY:
-        return _call_groq(prompt, max_tokens)
     return _call_anthropic(prompt, max_tokens)
 
 def _call_gemini(prompt, max_tokens):
@@ -1051,26 +2084,31 @@ def _call_groq(prompt, max_tokens):
 
 def _call_anthropic(prompt, max_tokens):
     url = "https://api.anthropic.com/v1/messages"
-    payload = json.dumps({
-        "model": CLAUDE_MODEL,
-        "max_tokens": max_tokens,
-        "messages": [{"role": "user", "content": prompt}]
-    }).encode("utf-8")
-    req = urllib.request.Request(url, data=payload, method="POST", headers={
-        "Content-Type": "application/json",
-        "x-api-key": ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01"
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            data = json.loads(resp.read())
-            return data["content"][0]["text"]
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="ignore")
-        raise Exception(f"Anthropic API HTTP {e.code}: {body[:800]}")
+    models = [CLAUDE_MODEL, "claude-sonnet-4-20250514", "claude-3-5-sonnet-v2"]
+    last_err = None
+    for model in models:
+        payload = json.dumps({
+            "model": model,
+            "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}]
+        }).encode("utf-8")
+        req = urllib.request.Request(url, data=payload, method="POST", headers={
+            "Content-Type": "application/json",
+            "x-api-key": ANTHROPIC_API_KEY,
+            "anthropic-version": "2023-06-01"
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                return json.loads(resp.read())["content"][0]["text"]
+        except urllib.error.HTTPError as e:
+            last_err = f"Anthropic API HTTP {e.code}: {(e.read().decode('utf-8', errors='ignore'))[:400]}"
+            if e.code == 404:
+                continue
+            raise Exception(last_err)
+    raise Exception(last_err or "Anthropic: modelo não encontrado")
 
 def _call_gemini_vision(b64_data, mime_type, text_prompt, max_tokens):
-    """Gemini vision — multimodal nativo."""
+    """Gemini vision — multimodal nativo. Returns None on any error (caller should fallback)."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
     payload = json.dumps({
         "contents": [{
@@ -1095,47 +2133,66 @@ def _call_gemini_vision(b64_data, mime_type, text_prompt, max_tokens):
     except Exception:
         return None
 
-def call_claude_vision(image_url, text_prompt, max_tokens=300):
-    """
-    Envia imagem + texto para validação visual.
-    Usa Gemini se GEMINI_API_KEY; senão Anthropic.
-    """
+
+def _call_anthropic_vision(b64_data, mime_type, text_prompt, max_tokens):
+    """Claude Anthropic vision — fallback when Gemini is unavailable/rate-limited."""
+    import base64
+    content = [
+        {"type": "text",  "text": text_prompt},
+        {"type": "image", "source": {"type": "base64", "media_type": mime_type, "data": b64_data}}
+    ]
+    payload = json.dumps({
+        "model": CLAUDE_MODEL,
+        "max_tokens": max_tokens,
+        "messages": [{"role": "user", "content": content}]
+    }).encode("utf-8")
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=payload, method="POST", headers={
+        "Content-Type": "application/json",
+        "x-api-key":    ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01"
+    })
     try:
-        import base64
-        if not _image_url_is_usable(image_url):
-            return None
-        req = urllib.request.Request(image_url, headers=BROWSER_HEADERS)
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            img_data = resp.read()
-            ct = (resp.headers.get("Content-Type", "") or "").lower()
-        if len(img_data) > 5_000_000 or len(img_data) < 1000:
-            return None
-        if   "png"  in ct: mime = "image/png"
-        elif "webp" in ct: mime = "image/webp"
-        elif "gif"  in ct: mime = "image/gif"
-        else:              mime = "image/jpeg"
-        b64 = base64.standard_b64encode(img_data).decode("ascii")
-
-        if GEMINI_API_KEY:
-            return _call_gemini_vision(b64, mime, text_prompt, max_tokens)
-
-        content = [
-            {"type": "text",  "text": text_prompt},
-            {"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64}}
-        ]
-        payload = json.dumps({
-            "model": CLAUDE_MODEL,
-            "max_tokens": max_tokens,
-            "messages": [{"role": "user", "content": content}]
-        }).encode("utf-8")
-        req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=payload, method="POST", headers={
-            "Content-Type": "application/json",
-            "x-api-key":    ANTHROPIC_API_KEY,
-            "anthropic-version": "2023-06-01"
-        })
         with urllib.request.urlopen(req, timeout=40) as resp:
             out = json.loads(resp.read())
         return (out.get("content", [{}])[0].get("text", "") or "").strip()
+    except Exception:
+        return None
+
+def call_claude_vision(image_url, text_prompt, max_tokens=300, image_bytes=None, mime_type=None):
+    """
+    Envia imagem + texto para validação visual.
+    Usa Gemini se GEMINI_API_KEY; senão Anthropic.
+    Aceita image_bytes pré-baixados para evitar problemas de expiração de URL.
+    """
+    try:
+        import base64
+        if image_bytes is not None:
+            # Use pre-downloaded bytes directly — no re-fetch needed
+            img_data = image_bytes
+            mime     = mime_type or "image/jpeg"
+        else:
+            if not _image_url_is_usable(image_url):
+                return None
+            req = urllib.request.Request(image_url, headers=BROWSER_HEADERS)
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                img_data = resp.read()
+                ct = (resp.headers.get("Content-Type", "") or "").lower()
+            if   "png"  in ct: mime = "image/png"
+            elif "webp" in ct: mime = "image/webp"
+            elif "gif"  in ct: mime = "image/gif"
+            else:              mime = "image/jpeg"
+        if len(img_data) > 5_000_000 or len(img_data) < 1000:
+            return None
+        b64 = base64.standard_b64encode(img_data).decode("ascii")
+
+        # Try Gemini first (faster/cheaper); fall back to Claude Anthropic on any failure
+        if GEMINI_API_KEY:
+            result = _call_gemini_vision(b64, mime, text_prompt, max_tokens)
+            if result:
+                return result
+            # Gemini failed (quota exceeded, unavailable, etc.) — fall through to Claude
+
+        return _call_anthropic_vision(b64, mime, text_prompt, max_tokens)
     except Exception:
         return None
 
@@ -1177,8 +2234,16 @@ def _parse_json_response(raw):
     except Exception:
         pass
 
-    # Last resort: find outermost { } or [ ] and try
-    for sc, ec in [('{', '}'), ('[', ']')]:
+    # Last resort: find outermost [ ] or { } and try.
+    # Try whichever bracket appears FIRST in the raw text so that arrays like
+    # [{"k":"v"}, ...] are not accidentally reduced to the first {…} object.
+    pos_bracket = raw.find('[')
+    pos_brace   = raw.find('{')
+    if pos_bracket != -1 and (pos_brace == -1 or pos_bracket < pos_brace):
+        bracket_order = [('[', ']'), ('{', '}')]
+    else:
+        bracket_order = [('{', '}'), ('[', ']')]
+    for sc, ec in bracket_order:
         start = raw.find(sc)
         if start == -1:
             continue
@@ -1888,7 +2953,173 @@ def _notion_prop_text(page, name):
     if ptype == "date":
         d = p.get("date") or {}
         return d.get("start") or ""
+    if ptype == "url":
+        return (p.get("url") or "").strip()
     return ""
+
+
+def _notion_prop_multiselect(page, name):
+    """Extrai lista de nomes de uma propriedade multi_select do Notion."""
+    props = page.get("properties", {})
+    p = props.get(name, {})
+    if p.get("type") != "multi_select":
+        return []
+    opts = p.get("multi_select") or []
+    return [o.get("name", "") for o in opts if o.get("name")]
+
+
+def _notion_prop_first(props, *names):
+    """Retorna o primeiro valor não vazio de uma lista de propriedades."""
+    for name in names:
+        p = props.get(name, {})
+        ptype = p.get("type")
+        if ptype == "title":
+            v = " ".join(t.get("plain_text", "") for t in p.get("title", []))
+        elif ptype == "rich_text":
+            v = " ".join(t.get("plain_text", "") for t in p.get("rich_text", []))
+        elif ptype == "select":
+            sel = p.get("select")
+            v = (sel or {}).get("name", "") if sel else ""
+        elif ptype == "url":
+            v = (p.get("url") or "").strip()
+        elif ptype == "multi_select":
+            opts = p.get("multi_select") or []
+            v = [o.get("name", "") for o in opts if o.get("name")]
+            v = ", ".join(v) if isinstance(v, list) else str(v)
+        else:
+            v = ""
+        if v and str(v).strip():
+            return str(v).strip()
+    return ""
+
+
+def _extract_instagram_handle(raw):
+    """
+    Extrai handle do Instagram de URL ou texto (@user, instagram.com/user, etc).
+    Retorna string vazia se não conseguir extrair.
+    """
+    if not raw or not isinstance(raw, str):
+        return ""
+    raw = raw.strip()
+    # @username
+    m = re.search(r"@([a-zA-Z0-9_.]+)", raw)
+    if m:
+        return m.group(1).lower()
+    # instagram.com/username ou instagram.com/username/
+    m = re.search(r"instagram\.com/([a-zA-Z0-9_.]+)", raw, re.I)
+    if m:
+        handle = m.group(1).lower()
+        if handle in ("p", "reel", "reels", "stories", "explore", "direct"):
+            return ""
+        return handle
+    # só o handle mesmo (sem @)
+    if raw and len(raw) < 50 and re.match(r"^[a-zA-Z0-9_.]+$", raw):
+        return raw.lower()
+    return ""
+
+
+def load_meon_clients_from_notion():
+    """
+    Carrega clientes do banco Meon – Clientes no Notion.
+    Retorna lista de dicts no formato: nome, website, descricao, tom_voz, plataformas, instagram_handle.
+    Filtra por Status = Ativo quando a propriedade existir; caso contrário retorna todos.
+    """
+    if not MEON_CLIENTS_DATABASE_ID:
+        return []
+
+    pages = []
+    payload = {"page_size": 100}
+    cursor = None
+
+    while True:
+        if cursor:
+            payload["start_cursor"] = cursor
+        try:
+            resp = notion_request("POST", f"/databases/{MEON_CLIENTS_DATABASE_ID}/query", payload)
+        except Exception as e:
+            print(f"⚠️  Não foi possível carregar clientes do Notion: {e}")
+            return []
+
+        results = resp.get("results", [])
+        if not results:
+            break
+        pages.extend(results)
+        if not resp.get("has_more"):
+            break
+        cursor = resp.get("next_cursor")
+        if not cursor:
+            break
+
+    clients = []
+    for pg in pages:
+        props = pg.get("properties", {})
+
+        # Nome — título ou primeira prop title
+        nome = _notion_prop_first(props, "Nome", "Name", "nome")
+        if not nome:
+            continue
+
+        # Status — pular inativos quando a propriedade existir
+        status = _notion_prop_first(props, "Status", "status")
+        inactive = ("inativo", "pausado", "arquivado", "cancelado", "pausa", "desativado", "inactive", "paused")
+        if status and status.lower().strip() in inactive:
+            continue
+
+        # Propriedades flexíveis (tenta nomes em pt e en)
+        website = _notion_prop_first(props, "Website", "Site", "website", "URL")
+        instagram_raw = _notion_prop_first(props, "Instagram", "instagram")
+        competidores_raw = _notion_prop_first(props, "Competidores Instagram", "competidores_instagram")
+        referencias_raw = _notion_prop_first(props, "Referências Internacionais", "Referências Instagram", "instagram_referencias")
+        tom_voz = _notion_prop_first(props, "Tom de Voz", "Tom de voz", "tom_voz", "Voice")
+        produtos = _notion_prop_first(props, "Produtos/Serviços", "Produtos", "Descrição", "descricao", "Description")
+        publico = _notion_prop_first(props, "Público-Alvo", "Público", "publico_alvo")
+        notas = _notion_prop_first(props, "Notas", "notas", "Notes")
+
+        descricao_parts = [p for p in [produtos, publico, notas] if p]
+        descricao = " ".join(descricao_parts) if descricao_parts else (produtos or f"Marca {nome}")
+
+        # Plataformas — multi_select ou select
+        plataformas = _notion_prop_multiselect(pg, "Plataformas Ativas")
+        if not plataformas:
+            plataformas = _notion_prop_multiselect(pg, "Plataformas")
+        if not plataformas:
+            p_str = _notion_prop_first(props, "Plataforma", "Plataformas Ativas")
+            if p_str:
+                plataformas = [x.strip() for x in p_str.replace(",", " ").split() if x.strip()]
+        if not plataformas:
+            plataformas = ["Instagram"]
+
+        instagram_handle = _extract_instagram_handle(instagram_raw)
+
+        skip = {"p", "reel", "reels", "explore", "stories", "direct"}
+        instagram_competitors = []
+        if competidores_raw:
+            for part in re.split(r"[,;]\s*|\n", competidores_raw):
+                h = (_extract_instagram_handle(part.strip()) or part.strip().strip("@").lower()).strip()
+                if h and len(h) < 35 and h not in skip:
+                    instagram_competitors.append(h)
+
+        # Referências internacionais (marcas fora do Brasil para inspiração visual)
+        instagram_references = []
+        if referencias_raw:
+            for part in re.split(r"[,;]\s*|\n", referencias_raw):
+                h = (_extract_instagram_handle(part.strip()) or part.strip().strip("@").lower()).strip()
+                if h and len(h) < 35 and h not in skip:
+                    instagram_references.append(h)
+
+        clients.append({
+            "nome": nome,
+            "website": website or "",
+            "descricao": descricao[:500],
+            "tom_voz": tom_voz or "",
+            "plataformas": plataformas,
+            "instagram_handle": instagram_handle,
+            "instagram_competitors": instagram_competitors,
+            "instagram_references": instagram_references,
+        })
+
+    return clients
+
 
 def load_meon_history_from_notion(max_pages=200):
     """
@@ -1979,9 +3210,49 @@ def push_to_notion(post):
             return []
         return [{"type": "text", "text": {"content": str(text)[:2000]}}]
 
-    # Constrói blocos filhos que funcionam como um "preview" da arte:
-    # primeiro o documento de briefing visual em blocos, depois referências visuais.
+    # Constrói blocos filhos: moodboard primeiro (como designer faria) → opções legenda → brief visual
     children = []
+
+    # 1. Referências Visuais / Moodboard — no topo para o designer ver primeiro
+    urls_str = post.get("urls_imagens") or ""
+    if urls_str:
+        children.append({
+            "object": "block",
+            "type": "heading_2",
+            "heading_2": {"rich_text": [{"type": "text", "text": {"content": "📎 Referências Visuais / Moodboard"}}]},
+        })
+        for m in re.findall(r"https?://\S+", urls_str):
+            url = m.strip().rstrip(".,);]")
+            caption = (post.get("titulo") or post.get("cliente") or "")[:80]
+            if _image_url_is_usable(url):
+                children.append(_image_block(url, caption))
+            else:
+                children.append({
+                    "object": "block",
+                    "type": "bookmark",
+                    "bookmark": {
+                        "url": url,
+                        "caption": [{"type": "text", "text": {"content": caption}}]
+                    }
+                })
+
+    # 2. Opções de Legenda (Narrativa, Estratégica, Empática) — quando disponíveis
+    copy_opcoes = (post.get("copy_opcoes") or "").strip()
+    if copy_opcoes:
+        children.append({
+            "object": "block",
+            "type": "heading_2",
+            "heading_2": {"rich_text": [{"type": "text", "text": {"content": "Opções de Legenda"}}]},
+        })
+        for raw_line in copy_opcoes.splitlines():
+            line = raw_line.rstrip()
+            if not line:
+                continue
+            children.append({
+                "object": "block",
+                "type": "paragraph",
+                "paragraph": {"rich_text": [{"type": "text", "text": {"content": line[:2000]}}]},
+            })
 
     brief = (post.get("brief_visual") or "").strip()
     if brief:
@@ -2015,33 +3286,6 @@ def push_to_notion(post):
                     "paragraph": {
                         "rich_text": [{"type": "text", "text": {"content": line[:2000]}}],
                     },
-                })
-
-    # Em seguida, blocos de referências visuais (imagens/bookmarks) se houver URLs.
-    urls_str = post.get("urls_imagens") or ""
-    if urls_str:
-        # Extrai URLs http/https do campo de texto livre
-        for m in re.findall(r"https?://\S+", urls_str):
-            url = m.strip().rstrip(".,);]")
-            caption = (post.get("titulo") or post.get("cliente") or "")[:80]
-            if _image_url_is_usable(url):
-                # URL diretamente de imagem → bloco de imagem
-                children.append(_image_block(url, caption))
-            else:
-                # Qualquer outro link (Instagram post, página de produto, etc.)
-                # vira um bookmark para referência visual do designer.
-                children.append({
-                    "object": "block",
-                    "type": "bookmark",
-                    "bookmark": {
-                        "url": url,
-                        "caption": [
-                            {
-                                "type": "text",
-                                "text": {"content": caption}
-                            }
-                        ]
-                    }
                 })
 
     payload = {
@@ -2084,172 +3328,358 @@ def main():
     print("\n🚀 Meon – Agente de Social Media")
     print(f"   {datetime.now().strftime('%Y-%m-%d %H:%M')}\n")
 
+    hoje = datetime.now().strftime("%Y-%m-%d")
+
     if not GEMINI_API_KEY and not GROQ_API_KEY and not ANTHROPIC_API_KEY:
         print("❌ ERRO: configure GEMINI_API_KEY, GROQ_API_KEY ou ANTHROPIC_API_KEY no .env.")
         return
     if "YOUR_" in NOTION_TOKEN or not NOTION_TOKEN:
         print("❌ ERRO: configure NOTION_TOKEN no .env.")
         return
+    if not MEON_PIPELINE_DATABASE_ID:
+        print("❌ ERRO: configure MEON_PIPELINE_DATABASE_ID no .env.")
+        return
+    if not MEON_CLIENTS_DATABASE_ID:
+        print("❌ ERRO: configure MEON_CLIENTS_DATABASE_ID no .env.")
+        return
 
-    # Agente 1 – Planner: define grade de posts do dia para cada cliente
-    hoje = datetime.now().strftime("%Y-%m-%d")
+    if not APIFY_TOKEN:
+        print("⚠️  APIFY_TOKEN não configurado — Instagram via Instaloader/Pixwox pode falhar (401/bloqueios).")
+        print("   Para scraping confiável: apify.com → crie conta → API token → APIFY_TOKEN no .env")
+
+    # Carrega clientes dinamicamente do Notion (Meon - Clientes)
+    print("📋 Carregando clientes do Notion (Meon - Clientes)...")
+    clients = load_meon_clients_from_notion()
+    if not clients:
+        print("❌ Nenhum cliente ativo encontrado no banco Meon - Clientes. Verifique o banco e o filtro Status.")
+        return
+    print(f"   ✅ {len(clients)} cliente(s) carregado(s): {', '.join(c['nome'] for c in clients)}")
+
+    # Descoberta automática: competidores Brasil + referências internacionais (quando vazios)
+    if DISCOVER_INSTAGRAM_BRANDS:
+        for c in clients:
+            need_comp = not (c.get("instagram_competitors"))
+            need_ref = not (c.get("instagram_references"))
+            if need_comp or need_ref:
+                print(f"\n🔎 Descobrindo perfis para {c['nome']} (LLM + hashtags)...")
+                try:
+                    disc = _discover_instagram_brands(c, use_llm=True, use_hashtags=True)
+                    if need_comp and disc.get("competitors"):
+                        c["instagram_competitors"] = disc["competitors"]
+                        print(f"   ✅ Competidores Brasil: {', '.join('@' + h for h in disc['competitors'][:4])}")
+                    if need_ref and disc.get("references"):
+                        c["instagram_references"] = disc["references"]
+                        print(f"   ✅ Referências internacionais: {', '.join('@' + h for h in disc['references'][:4])}")
+                except Exception as e:
+                    print(f"   ⚠️  Descoberta falhou: {e}")
+
+    # Etapa 0 – Pesquisa: captura voz e estilo do social media real de cada cliente
+    print("\n🔍 Pesquisando feed e voz de cada cliente no Instagram...")
     brands_context = []
-    for c in MEON_CLIENTS_META:
-        brands_context.append(
+    for c in clients:
+        research = _fetch_client_social_research(c, max_captions=10)
+        if research:
+            print(f"   ✅ {c['nome']}: legendas do @{(c.get('instagram_handle') or '').strip()} analisadas")
+        block = (
             f"- {c['nome']} ({', '.join(c['plataformas'])}) | site: {c['website']}\n"
             f"  Descrição: {c['descricao']}\n"
             f"  Tom de voz: {c['tom_voz']}\n"
         )
+        if research:
+            block += research
+        brands_context.append(block)
     brands_text = "\n".join(brands_context)
 
     # Histórico: antes de gerar novas ideias, preenche o máximo possível
     # de histórico de posts já existentes no Notion, para evitar repetição.
     history_text = load_meon_history_from_notion(max_pages=200)
 
-    planner_prompt = f"""
-Você é o diretor de criação e planejamento de uma agência de social media chamada Meon.
-Seu trabalho é planejar posts diários para as marcas abaixo, SEM inventar coisas que contradigam o que está descrito.
+    # Posts per client — index matches client order loaded from Notion
+    POSTS_PER_CLIENT_LIST = [2, 3]   # client 1: 2 posts, client 2: 3 posts
+    ALL_PILLARS = ["dor", "objeção", "desejo", "trend", "meme_engajamento"]
+    ALL_FUNNELS = ["topo", "meio", "fundo"]
 
-MARCAS:
-{brands_text}
+    def _plan_one_post(client_block, client_name, hist, planned_titles, used_pillars, used_funnels):
+        """Plans exactly 1 post for a client, steering away from already-used pillars/funnels."""
+        remaining_pillars = [p for p in ALL_PILLARS if p not in used_pillars] or ALL_PILLARS
+        remaining_funnels = [f for f in ALL_FUNNELS if f not in used_funnels] or ALL_FUNNELS
+        avoid_block = (
+            "\n".join(f"- {t}" for t in planned_titles)
+            if planned_titles else "(nenhum ainda)"
+        )
+        prompt = f"""Você é uma social media sênior especializada no segmento materno-infantil.
 
-HISTÓRICO RECENTE DE POSTS POR MARCA (resumido, vindo do Notion):
-{history_text if history_text else '[Sem histórico encontrado ainda – considere que hoje pode ser o primeiro dia.]'}
+MARCA: {client_name}
+CONTEXTO:
+{client_block}
 
-Hoje é {hoje}. Planeje posts focados em awareness, desejo e vendas suaves, sempre respeitando o tom de voz de cada marca.
+HISTÓRICO RECENTE NO NOTION (não repita estes temas):
+{hist if hist else '[Sem histórico ainda.]'}
 
-Regras:
-- Responder SEMPRE em pt-BR.
-- Saída deve ser APENAS um array JSON.
-- Para cada marca, crie de 1 a 3 posts para hoje (máximo 4 no total para não ficar pesado).
-- Plataformas possíveis: ["Instagram", "TikTok", "LinkedIn", "Facebook"] mas escolha só as que fazem sentido por marca (Nó & Nó e Pequenos Brincantes hoje usam prioritariamente Instagram).
+POSTS JÁ PLANEJADOS NESTA SESSÃO (não repita):
+{avoid_block}
 
-Cada item do array deve ter:
-- "cliente": nome exato da marca
-- "plataforma": uma string, ex: "Instagram"
-- "tipo": "feed", "reels" ou "story"
-- "objetivo": "awareness", "consideração" ou "venda"
-- "titulo": título interno do post (não precisa aparecer para o público)
-- "angulo": frase curta que resuma o ângulo criativo do post
-"""
+Hoje é {hoje}.
 
-    try:
-        raw_plan = call_claude(planner_prompt, max_tokens=3000)
-        planos = _parse_json_response(raw_plan)
-    except Exception as e:
-        print(f"❌ Falha ao planejar posts: {e}")
-        return
+⚠️ OBRIGATÓRIO:
+- Retorne EXATAMENTE 1 objeto JSON (não um array, não texto extra).
+- Use pilar: {remaining_pillars[0]} (evite: {', '.join(used_pillars) if used_pillars else 'nenhum'}).
+- Use etapa de funil: {remaining_funnels[0]} (evite: {', '.join(used_funnels) if used_funnels else 'nenhum'}).
+- Plataforma: Instagram ou TikTok.
+- Ângulo não óbvio — proibido "5 dicas...", "você sabia...".
+- Responda SOMENTE em pt-BR com o JSON abaixo. Zero texto fora do JSON.
 
-    if not planos:
-        print("❌ Planner não retornou nenhum post.")
-        return
+{{"cliente": "{client_name}", "plataforma": "Instagram", "tipo": "feed", "objetivo": "awareness", "etapa_funil": "{remaining_funnels[0]}", "pilar_editorial": "{remaining_pillars[0]}", "titulo": "...", "angulo": "..."}}"""
+        for attempt in range(2):
+            try:
+                raw = call_claude(prompt, max_tokens=600)
+                data = _parse_json_response(raw)
+                if isinstance(data, list) and data:
+                    data = data[0]
+                if isinstance(data, dict) and data.get("titulo"):
+                    data["cliente"] = client_name
+                    return data
+            except Exception as e:
+                if attempt == 0:
+                    continue
+                print(f"   ⚠️ Planner falhou para {client_name}: {e}")
+        return None
 
-    print(f"📋 Planner gerou {len(planos)} ideias de posts.\n")
-
-    # Agente 2 – Redator/Designer: para cada plano, gerar copy, briefing visual e hashtags
+    # ── Pipeline: um post de ponta a ponta antes de começar o próximo ──────────
     posts_final = []
-    for i, plano in enumerate(planos, 1):
-        cliente = plano.get("cliente", "")
-        plataforma = plano.get("plataforma", "Instagram")
-        tipo = plano.get("tipo", "feed")
-        objetivo = plano.get("objetivo", "awareness")
-        titulo = plano.get("titulo") or plano.get("title") or f"Post {i}"
-        angulo = plano.get("angulo", "")
+    # Tracks fingerprints AND raw URLs of images already used this run.
+    # Using fingerprints ensures Instagram CDN variants (different auth tokens /
+    # edge nodes) are correctly recognised as the same photo.
+    global_seen_image_urls: set = set()   # raw URLs (for backward compat)
+    global_seen_fps: set = set()          # fingerprints (CDN-agnostic dedup)
 
-        # encontrar metadados da marca
-        meta = next((c for c in MEON_CLIENTS_META if c["nome"].lower() == cliente.lower()), None)
-        if not meta:
-            # se não encontrar, pula – melhor do que inventar demais
-            print(f"   ⚠️ Pulando plano {i} – cliente desconhecido: {cliente!r}")
-            continue
+    # Build per-client counts — fallback to last value if list is shorter than clients
+    posts_per_client = [
+        POSTS_PER_CLIENT_LIST[i] if i < len(POSTS_PER_CLIENT_LIST) else POSTS_PER_CLIENT_LIST[-1]
+        for i in range(len(clients))
+    ]
+    total_posts = sum(posts_per_client)
+    post_counter = 0
 
-        spec = MEON_SPECS.get(tipo.lower(), MEON_SPECS.get("feed", {}))
-        spec_text = ""
-        if spec:
-            spec_text = f"""
+    for ci, (c, block) in enumerate(zip(clients, brands_context)):
+        n_posts = posts_per_client[ci]
+        planned_titles: list = []
+        used_pillars:   list = []
+        used_funnels:   list = []
+
+        for j in range(n_posts):
+            post_counter += 1
+            sep = "─" * 60
+            print(f"\n{sep}")
+            print(f"📝 Post {post_counter}/{total_posts} — {c['nome']} ({j+1}/{n_posts})")
+            print(sep)
+
+            plano = _plan_one_post(block, c["nome"], history_text,
+                                   planned_titles, used_pillars, used_funnels)
+            if not plano:
+                print(f"   ❌ Falha ao planejar — pulando.")
+                continue
+
+            planned_titles.append(plano.get("titulo", ""))
+            used_pillars.append(plano.get("pilar_editorial", ""))
+            used_funnels.append(plano.get("etapa_funil", ""))
+
+            # ── Writer ──────────────────────────────────────────────────────
+            cliente      = plano.get("cliente", c["nome"])
+            plataforma   = plano.get("plataforma", "Instagram")
+            tipo         = plano.get("tipo", "feed")
+            objetivo     = plano.get("objetivo", "awareness")
+            etapa_funil  = plano.get("etapa_funil", "meio")
+            pilar_editorial = plano.get("pilar_editorial", "desejo")
+            titulo       = plano.get("titulo") or f"Post {post_counter}"
+            angulo       = plano.get("angulo", "")
+
+            # meta is guaranteed since we're iterating clients directly
+            meta = c
+
+            # ── Writer ──────────────────────────────────────────────────────────
+            spec = MEON_SPECS.get(tipo.lower(), MEON_SPECS.get("feed", {}))
+            spec_text = ""
+            if spec:
+                spec_text = f"""
 ESPECIFICAÇÕES DO FORMATO ({spec.get('nome', tipo)}):
 - Formato: {spec.get('formato', 'N/A')}
 - Duração: {spec.get('duracao', 'N/A')}
 - Regras: {chr(10).join('- ' + s for s in spec.get('specs', []))}
 """
+            client_research = _fetch_client_social_research(meta, max_captions=8)
+            research_block = f"\nPESQUISA DO FEED REAL DA MARCA (legendas reais do Instagram — replique este estilo):\n{client_research}\n" if client_research else ""
 
-        writer_prompt = f"""
-Você é um diretor de criação + redator sênior de social media em uma agência chamada Meon.
-Responda SEMPRE em pt-BR e APENAS com um objeto JSON.
+            writer_prompt = f"""
+{MEON_AGENCY_GUIDANCE}
 
 MARCA:
 - Nome: {meta['nome']}
 - Site: {meta['website']}
 - Descrição: {meta['descricao']}
 - Tom de voz: {meta['tom_voz']}
-- Plataformas principais: {', '.join(meta['plataformas'])}
+- Plataformas: {', '.join(meta['plataformas'])}
+{research_block}
 
 PLANO DE POST:
-- Plataforma: {plataforma}
-- Tipo: {tipo}
-- Objetivo: {objetivo}
-- Título interno: {titulo}
-- Ângulo: {angulo}
+- Plataforma: {plataforma} | Tipo: {tipo} | Objetivo: {objetivo}
+- Etapa funil: {etapa_funil} | Pilar: {pilar_editorial}
+- Título: {titulo} | Ângulo: {angulo}
 {spec_text}
 
 TAREFA:
-Escreva a legenda completa do post e o briefing visual para o designer, evitando qualquer menção explícita a que foi gerado por IA.
-Respeite totalmente o tom de voz e o posicionamento da marca.
+Entregue SEMPRE as 3 versões de legenda (Narrativa, Estratégica, Empática) e o briefing visual com as 3 CAMADAS OBRIGATÓRIAS:
 
-REGRAS DE SAÍDA (JSON):
-CRÍTICO: use \\n para quebras de linha dentro de strings (ex: "linha1\\nlinha2"). NUNCA use newline literal — isso quebra o JSON.
+CAMADA 1 — DIREÇÃO DE ARTE:
+1. DIMENSÕES: tamanho exato (ex: 1080x1080 px, 4:5, 9:16) — use o formato do spec acima
+2. ESTILO DE FOTOGRAFIA: flat lay, editorial, lifestyle, produto em cena, etc.
+3. DISPOSIÇÃO DOS ELEMENTOS: composição, onde ficam produto/texto/negativo, paleta, mood
+
+CAMADA 2 — PERFIS REFERÊNCIA (posts completos e inspiracionais):
+4. 2–3 @perfis do Instagram com posts que inspiram este post — mencione o tipo de conteúdo que fazem (ex: "@zara_kids — posts de lifestyle com criança em cena, paleta neutra e luz natural")
+   IMPORTANTE: Referencie POSTS COMPLETOS com conteúdo/legenda, não imagens soltas. O designer precisa de inspiração de execução criativa completa.
+
+CAMADA 3 — BRIEFING DESIGNER:
+5. Instruções técnicas claras e acionáveis: o que criar, em que ordem, referências de execução
+
+O brief DEVE ser específico. Vago = rejeitado. Inclua sempre: tamanho, estilo fotográfico, perfis com posts reais e disposição dos elementos.
+
+Sugira 4–6 queries de busca de imagem (Pinterest, Google, etc.). Ex: "moda infantil flat lay algodão", "baby fashion soft palette".
+
+Responda APENAS em pt-BR e SOMENTE com um JSON. Use \\n para quebras de linha — nunca newline literal.
 {{
-  "cliente": string,
-  "plataforma": string,
-  "titulo": string,
-  "copy": "legenda completa, quebras de linha com \\n (ex: 'Olá!\\n\\nConfira...')",
-  "brief_visual": "briefing visual, seções com \\n (LAYOUT GERAL:, ELEMENTOS VISUAIS:, etc.). Use \\n entre linhas, nunca newline literal.",
-  "hashtags": "lista de hashtags em uma única string, em minúsculas, começando com # e separadas por espaço, focadas em {meta['nome']}",
+  "cliente": "{meta['nome']}",
+  "plataforma": "{plataforma}",
+  "titulo": "...",
+  "copy_narrativa": "...",
+  "copy_estrategica": "...",
+  "copy_empatica": "...",
+  "copy": "...",
+  "brief_visual": "CAMADA 1 — DIREÇÃO DE ARTE\\nDIMENSÕES: 1080x1080 px (1:1)\\nESTILO: flat lay / editorial\\nDISPOSIÇÃO: composição, paleta, elementos\\n\\nCAMADA 2 — PERFIS REFERÊNCIA (posts completos e inspiracionais)\\n@perfil1 — descrição do tipo de post que inspira\\n@perfil2 — descrição do tipo de post que inspira\\n\\nCAMADA 3 — BRIEFING DESIGNER\\nInstruções técnicas claras para execução...",
+  "queries_imagens": ["query 1 para Pinterest/Google", "query 2", "query 3", "query 4"],
+  "hashtags": "#tag1 #tag2 ...",
   "urls_imagens": "",
   "validador": "Agente Meon Social",
   "data_publicacao": "{hoje}",
   "status": "Planejado"
 }}
-
-Não coloque comentários fora do JSON. A resposta inteira deve ser SOMENTE esse objeto JSON.
 """
 
-        try:
-            raw_post = call_claude(writer_prompt, max_tokens=4000)
-            post_json = _parse_json_response(raw_post)
-        except Exception as e:
-            print(f"   ❌ Falha ao escrever post {i} ({cliente}): {e}")
-            continue
+            try:
+                raw_post = call_claude(writer_prompt, max_tokens=4000)
+                post_json = _parse_json_response(raw_post)
+            except Exception as e:
+                print(f"   ❌ Falha ao escrever post {post_counter} ({cliente}): {e}")
+                continue
 
-        # Normaliza e empurra para o pipeline Meon
-        post_social = {
-            "cliente": post_json.get("cliente") or meta["nome"],
-            "plataforma": post_json.get("plataforma") or plataforma,
-            "titulo": post_json.get("titulo") or titulo,
-            "copy": post_json.get("copy", ""),
-            "brief_visual": post_json.get("brief_visual", ""),
-            "hashtags": post_json.get("hashtags", ""),
-            "urls_imagens": post_json.get("urls_imagens", ""),
-            "validador": post_json.get("validador", "Agente Meon Social"),
-            "data_publicacao": post_json.get("data_publicacao") or hoje,
-            "status": post_json.get("status") or "Planejado",
-        }
+            # 3 versões de legenda: Narrativa, Estratégica, Empática (guia da agência)
+            c_n = post_json.get("copy_narrativa", "").strip()
+            c_e = post_json.get("copy_estrategica", "").strip()
+            c_p = post_json.get("copy_empatica", "").strip()
+            raw_copy = (post_json.get("copy", "") or "").strip()
+            if raw_copy.lower() in {"copy_narrativa", "copy_estrategica", "copy_empatica", "..."}:
+                raw_copy = ""
+            copy_aprovada = raw_copy or c_n or c_e or c_p
+            if _looks_incomplete_text(copy_aprovada):
+                candidates_copy = [cx for cx in [c_n, c_e, c_p] if cx and not _looks_incomplete_text(cx)]
+                if candidates_copy:
+                    copy_aprovada = max(candidates_copy, key=len)
+            copy_opcoes = ""
+            if c_n or c_e or c_p:
+                parts = [f"🟦 NARRATIVA\n{c_n}" if c_n else "", f"🟩 ESTRATÉGICA\n{c_e}" if c_e else "", f"🟧 EMPÁTICA\n{c_p}" if c_p else ""]
+                copy_opcoes = "\n\n".join(p for p in parts if p)
 
-        # Agente Coletor + Validador: imagens de Instagram, Pinterest, DDG, Google, Bing, Unsplash
-        print(f"   🖼️ Coletando referências visuais (Instagram, Pinterest, DDG, Google, Bing, Unsplash)...")
-        post_social = _auto_image_refs_for_social(meta, post_social, max_images=4)
-        n_imgs = len([u for u in (post_social.get("urls_imagens") or "").strip().splitlines() if u.strip()])
-        if n_imgs:
-            print(f"      ✅ {n_imgs} imagem(ns) para moodboard")
+            # Normaliza e empurra para o pipeline Meon
+            queries_imgs = post_json.get("queries_imagens")
+            if isinstance(queries_imgs, list):
+                queries_imgs = [str(q).strip() for q in queries_imgs if str(q).strip()][:8]
+            else:
+                queries_imgs = []
 
-        try:
-            print(f"   📝 Criando card no Notion: {post_social['cliente']} – {post_social['plataforma']} – {post_social['titulo']}")
-            notion_url = push_to_notion(post_social)
-            if notion_url:
-                print(f"      ✅ Notion: {notion_url}")
-            posts_final.append(post_social)
-        except Exception as e:
-            print(f"      ❌ Falha ao enviar para Notion: {e}")
+            post_social = {
+                "cliente": post_json.get("cliente") or meta["nome"],
+                "plataforma": post_json.get("plataforma") or plataforma,
+                "titulo": post_json.get("titulo") or titulo,
+                "angulo": angulo,
+                "copy": copy_aprovada,
+                "copy_opcoes": copy_opcoes,
+                "brief_visual": post_json.get("brief_visual", ""),
+                "queries_imagens": queries_imgs,
+                "hashtags": post_json.get("hashtags", ""),
+                "urls_imagens": post_json.get("urls_imagens", ""),
+                "validador": post_json.get("validador", "Agente Meon Social"),
+                "data_publicacao": post_json.get("data_publicacao") or hoje,
+                "status": post_json.get("status") or "Planejado",
+            }
+
+            # Agente Brief QA
+            print(f"   ✓ Brief QA: validando estrutura...")
+            ok_qa, issues_qa, post_social = _brief_qa_agent(meta, post_social)
+            if not ok_qa:
+                print(f"      ⚠️ Brief incompleto: {issues_qa[:2]}. Continuando com ressalvas.")
+
+            # Agente Copy Editor
+            print(f"   ✓ Copy Editor: revisando legenda...")
+            post_social = _copy_editor_agent(meta, post_social)
+
+            # Agente Consistência
+            ok_cons, warn_cons = _consistency_agent(post_social, history_text, cliente)
+            if warn_cons:
+                print(f"      ⚠️ Consistência: {warn_cons}")
+
+            # Agente Trend/Sensitivity
+            safe_sens, issues_sens = _trend_sensitivity_agent(meta, post_social)
+            if not safe_sens and issues_sens:
+                print(f"      ⚠️ Sensibilidade: {issues_sens[0]}")
+                if "claim" in issues_sens[0].lower():
+                    post_social = _soften_unverifiable_claims(meta, post_social, issues_sens[0])
+
+            # Agente Coletor + Validador de imagens
+            print(f"   🖼️ Coletando referências visuais (Instagram, Pinterest, DDG, Google, Bing, Unsplash)...")
+            post_social = _auto_image_refs_for_social(
+                meta, post_social, max_images=5,
+                exclude_urls=global_seen_fps   # fingerprint-based dedup
+            )
+            print(f"   ✓ Validador de Imagens: revisando alinhamento brief ↔ imagens...")
+            post_social = _validator_agent_images(meta, post_social)
+            n_imgs = len([u for u in (post_social.get("urls_imagens") or "").strip().splitlines() if u.strip()])
+            if n_imgs:
+                print(f"      ✅ {n_imgs} referência(s) aprovada(s) para moodboard")
+            else:
+                print(f"      ⚠️ Nenhuma imagem passou na validação")
+
+            # Agente Creative Director — gate final com até 3 ciclos de auto-correção
+            print(f"   ✓ Creative Director: aprovação final...")
+            MAX_CD_RETRIES = 3
+            approve_cd, feedback_cd = _creative_director_agent(meta, post_social)
+            for _cd_attempt in range(MAX_CD_RETRIES):
+                if approve_cd:
+                    break
+                print(f"      ⚠️ Ajuste {_cd_attempt + 1}/{MAX_CD_RETRIES} após feedback: {feedback_cd}")
+                post_social = _repair_post_social(meta, post_social, feedback_cd)
+                post_social = _brief_qa_agent(meta, post_social)[2]
+                post_social = _copy_editor_agent(meta, post_social)
+                approve_cd, feedback_cd = _creative_director_agent(meta, post_social)
+            if not approve_cd:
+                print(f"      ❌ Rejeitado após {MAX_CD_RETRIES} tentativas: {feedback_cd}. Post não será enviado ao Notion.")
+                continue
+
+            # Register this post's images so subsequent posts don't reuse them.
+            # Store both the raw URL and its CDN-agnostic fingerprint.
+            for _u in (post_social.get("urls_imagens") or "").strip().splitlines():
+                _u = _u.strip()
+                if _u:
+                    global_seen_image_urls.add(_u)
+                    global_seen_fps.add(_image_fingerprint(_u))
+
+            try:
+                print(f"   📝 Criando card no Notion: {post_social['cliente']} – {post_social['plataforma']} – {post_social['titulo']}")
+                notion_url = push_to_notion(post_social)
+                if notion_url:
+                    print(f"      ✅ Notion: {notion_url}")
+                posts_final.append(post_social)
+            except Exception as e:
+                print(f"      ❌ Falha ao enviar para Notion: {e}")
 
     if not posts_final:
         print("\n❌ Nenhum post foi criado no Notion.")

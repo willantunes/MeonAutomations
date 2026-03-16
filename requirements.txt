@@ -7,8 +7,7 @@ ddgs>=9.8.0
 duckduckgo-search>=8.1.1
 playwright>=1.40.0
 
-# Social media sources (no API key, minimal config)
+# Social media sources (Instagram via Apify only)
 pinterest-downloader>=3.0.0
-instaloader>=4.10
 
 # After install: python3 -m playwright install chromium
